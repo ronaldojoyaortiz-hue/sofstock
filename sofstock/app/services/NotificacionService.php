@@ -16,24 +16,12 @@ class NotificacionService
 
     public function enviarManual(Usuario $emisor, array $datos): Notificacion
     {
-        $idsUsuarios = array_values(array_unique(array_map(
-            'intval',
-            $datos['usuarios'] ?? []
-        )));
         $idsRoles = array_values(array_unique(array_map(
             'intval',
             $datos['roles'] ?? []
         )));
 
-        $usuariosDirectos = $this->notificaciones->usuariosActivosPorIds($idsUsuarios);
-        if ($usuariosDirectos->count() !== count($idsUsuarios)) {
-            throw ValidationException::withMessages([
-                'usuarios' => 'Uno o más destinatarios no existen o están inactivos.',
-            ]);
-        }
-
-        $destinatarios = $usuariosDirectos
-            ->merge($this->notificaciones->usuariosActivosPorRoles($idsRoles))
+        $destinatarios = $this->notificaciones->usuariosActivosPorRoles($idsRoles)
             ->pluck('id')
             ->unique()
             ->values()
@@ -41,7 +29,7 @@ class NotificacionService
 
         if ($destinatarios === []) {
             throw ValidationException::withMessages([
-                'destinatarios' => 'Selecciona al menos un usuario activo o un rol con usuarios activos.',
+                'destinatarios' => 'Selecciona al menos un rol que tenga usuarios activos.',
             ]);
         }
 

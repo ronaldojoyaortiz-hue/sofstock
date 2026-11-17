@@ -24,7 +24,9 @@ class Usuario extends Authenticatable
 
     public const GENEROS = [
         'Masculino',
+        'no binario',
         'Femenino',
+        'Prefiero no decirlo',
         'Otro',
     ];
 
@@ -90,9 +92,9 @@ class Usuario extends Authenticatable
     public function scopeAdministradores(Builder $query): Builder
     {
         return $query->where(function (Builder $query): void {
-            $query->whereHas('rol', fn (Builder $role) => $role
+            $query->whereHas('rol', fn(Builder $role) => $role
                 ->whereRaw('LOWER(TRIM(nombre_rol)) = ?', ['administrador']))
-                ->orWhereHas('roles', fn (Builder $role) => $role
+                ->orWhereHas('roles', fn(Builder $role) => $role
                     ->where('guard_name', 'web')
                     ->whereRaw('LOWER(TRIM(name)) = ?', ['administrador']));
         });
@@ -128,6 +130,6 @@ class Usuario extends Authenticatable
             'id_notificacion',
             'id',
             'id'
-        )->withPivot('leida_at')->withTimestamps();
+        )->withPivot('leida_at', 'oculta_at')->withTimestamps();
     }
 }

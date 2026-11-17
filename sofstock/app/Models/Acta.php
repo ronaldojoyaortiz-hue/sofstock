@@ -36,6 +36,7 @@ class Acta extends Model
         'firmante_2_rol',
         'productos',
         'firmantes',
+        'archivos',
     ];
 
     protected function casts(): array
@@ -44,6 +45,7 @@ class Acta extends Model
             'fecha' => 'date',
             'productos' => 'array',
             'firmantes' => 'array',
+            'archivos' => 'array',
         ];
     }
 

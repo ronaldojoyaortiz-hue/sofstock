@@ -6,10 +6,10 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-slate-800">Crear notificación</h1>
-        <p class="mt-1 text-sm text-slate-500">Envía el aviso a los usuarios de uno o varios roles, o selecciona destinatarios individuales.</p>
+        <p class="mt-1 text-sm text-slate-500">Elige uno o varios roles para enviar el aviso a todos sus usuarios activos.</p>
     </div>
 
-    <x-card class="max-w-4xl">
+    <x-card class="w-full">
         <form method="POST" action="{{ route('notificaciones.store') }}" class="space-y-6">
             @csrf
 
@@ -27,78 +27,67 @@
 
             <div>
                 <label for="fecha_evento" class="mb-1 block text-sm font-medium text-slate-700">Fecha y hora del evento <span class="font-normal text-slate-400">(opcional)</span></label>
-                <input id="fecha_evento" name="fecha_evento" type="datetime-local" value="{{ old('fecha_evento') }}" class="w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
+                <input id="fecha_evento" name="fecha_evento" type="datetime-local" value="{{ old('fecha_evento') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
                 @error('fecha_evento') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
 
             <div>
                 <label for="lugar" class="mb-1 block text-sm font-medium text-slate-700">Lugar <span class="font-normal text-slate-400">(opcional)</span></label>
-                <input id="lugar" name="lugar" type="text" maxlength="200" value="{{ old('lugar') }}" placeholder="Ej. Sala de juntas principal" class="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
+                <input id="lugar" name="lugar" type="text" maxlength="200" value="{{ old('lugar') }}" placeholder="Ej. Sala de juntas principal" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
                 @error('lugar') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
 
-            <div class="grid gap-6 md:grid-cols-2">
-                <fieldset class="rounded-lg border border-slate-200 p-4">
-                    <legend class="px-1 text-sm font-semibold text-slate-700">Enviar a roles</legend>
-                    <p class="mb-3 text-xs text-slate-500">Solo aparecen roles registrados. Se incluirán sus usuarios activos.</p>
-                    @error('roles') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                    @error('roles.*') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
+            <fieldset class="rounded-lg border border-slate-200 p-4">
+                <legend class="px-1 text-sm font-semibold text-slate-700">Destinatarios por rol</legend>
+                <p class="mb-3 text-sm text-slate-500">Selecciona uno o varios roles. El aviso se enviara a todos sus usuarios activos.</p>
+                @error('roles') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                @error('roles.*') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                @error('destinatarios') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
 
-                    <div class="mb-2 flex justify-end">
-                        <button id="seleccionar-todos-roles" type="button" class="text-xs font-medium text-primary-700 hover:text-primary-900">
-                            Seleccionar todos
-                        </button>
+                <div id="roles-picker" class="relative">
+                    <button id="roles-picker-toggle" type="button" aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-slate-300 px-3 py-2.5 text-left text-sm text-slate-700 hover:border-primary-400">
+                        <span>Seleccionar roles (<span id="roles-selected-count">0</span>)</span>
+                        <span aria-hidden="true">+</span>
+                    </button>
+                    <div id="roles-picker-options" hidden class="mt-2 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                        <div class="mb-2 flex justify-end">
+                            <button id="roles-select-all" type="button" class="text-xs font-medium text-primary-700 hover:text-primary-900">Seleccionar todos</button>
+                        </div>
+                        <div class="max-h-64 space-y-1 overflow-y-auto">
+                            @forelse ($roles as $rol)
+                                <label @class([
+                                    'flex items-start gap-3 rounded-md px-3 py-2 text-sm',
+                                    'cursor-pointer text-slate-700 hover:bg-primary-50' => $rol->usuarios_activos_count > 0,
+                                    'cursor-not-allowed text-slate-400' => $rol->usuarios_activos_count === 0,
+                                ])>
+                                    <input type="checkbox" name="roles[]" value="{{ $rol->id_rol }}" data-role-checkbox data-role-name="{{ $rol->nombre_rol }}" @disabled($rol->usuarios_activos_count === 0) @checked(in_array((string) $rol->id_rol, old('roles', []), true)) class="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                    <span class="min-w-0">
+                                        <span class="block font-medium">{{ $rol->nombre_rol }}</span>
+                                        <span class="mt-1 block text-xs text-slate-500">
+                                            @if ($rol->usuarios_activos_count > 0)
+                                                {{ $rol->usuarios_activos_count }} usuarios activos recibiran la notificacion
+                                            @else
+                                                Sin usuarios activos
+                                            @endif
+                                        </span>
+                                    </span>
+                                </label>
+                            @empty
+                                <p class="px-3 py-2 text-sm text-slate-500">No hay roles registrados.</p>
+                            @endforelse
+                        </div>
+                        <div class="mt-2 flex justify-end border-t border-slate-200 pt-2">
+                            <button id="roles-picker-done" type="button" class="text-xs font-medium text-primary-700 hover:text-primary-900">Listo</button>
+                        </div>
                     </div>
-                    @forelse ($roles as $rol)
-                        <label class="flex items-start gap-2 py-1.5 text-sm text-slate-700">
-                            <input type="checkbox" name="roles[]" value="{{ $rol->id_rol }}" data-rol-destinatario @checked(in_array((string) $rol->id_rol, old('roles', []), true)) class="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
-                            <span>{{ $rol->nombre_rol }}</span>
-                        </label>
-                    @empty
-                        <p class="text-sm text-slate-500">No hay roles disponibles.</p>
-                    @endforelse
-                </fieldset>
-
-                <fieldset class="rounded-lg border border-slate-200 p-4">
-                    <legend class="px-1 text-sm font-semibold text-slate-700">Enviar a usuarios</legend>
-                    <p id="ayuda-usuarios" class="mb-3 text-xs text-slate-500">Selecciona uno o varios roles para ver sus usuarios.</p>
-                    @error('usuarios') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                    @error('usuarios.*') <p class="mb-2 text-sm text-red-600">{{ $message }}</p> @enderror
-
-                    <div class="mb-2 flex justify-end">
-                        <button id="seleccionar-todos-usuarios" type="button" class="text-xs font-medium text-primary-700 hover:text-primary-900">
-                            Seleccionar todos los visibles
-                        </button>
-                    </div>
-                    <div id="usuarios-destinatarios" class="max-h-64 space-y-1 overflow-y-auto">
-                        @forelse ($usuarios as $usuario)
-                            <label data-usuario-rol="{{ $usuario->id_rol }}" @class([
-                                'hidden' => ! in_array((string) $usuario->id_rol, old('roles', []), true),
-                                'flex items-start gap-2 py-1.5 text-sm text-slate-700',
-                            ])>
-                                <input type="checkbox" name="usuarios[]" value="{{ $usuario->id }}" @checked(in_array((string) $usuario->id, old('usuarios', []), true)) class="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
-                                <span>
-                                    {{ trim($usuario->nombre . ' ' . $usuario->apellido) }}
-                                    <span class="block text-xs text-slate-400">{{ $usuario->correo }}</span>
-                                </span>
-                            </label>
-                        @empty
-                            <p class="text-sm text-slate-500">No hay usuarios activos disponibles.</p>
-                        @endforelse
-                    </div>
-                    <p id="selecciona-rol-usuarios" class="mt-2 text-sm text-slate-500">Selecciona un rol para mostrar sus usuarios.</p>
-                    <p id="sin-usuarios-rol" class="mt-2 hidden text-sm text-slate-500">No hay usuarios activos con los roles seleccionados.</p>
-                </fieldset>
-            </div>
-
-            @error('destinatarios')
-                <p class="text-sm text-red-600">{{ $message }}</p>
-            @enderror
+                </div>
+                <div id="roles-selected-list" class="mt-3 flex flex-wrap gap-2" aria-live="polite"></div>
+            </fieldset>
 
             <div class="flex flex-wrap gap-3">
                 <x-button type="submit">Crear notificación</x-button>
                 <a href="{{ route('notificaciones.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Cancelar
+                    Volver a notificaciones
                 </a>
             </div>
         </form>
@@ -108,79 +97,63 @@
 @push('scripts')
     <script>
         (() => {
-            const roles = [...document.querySelectorAll('[data-rol-destinatario]')];
-            const contenedorUsuarios = document.getElementById('usuarios-destinatarios');
-            const mensajeVacio = document.getElementById('sin-usuarios-rol');
-            const mensajeSeleccionaRol = document.getElementById('selecciona-rol-usuarios');
-            const ayudaUsuarios = document.getElementById('ayuda-usuarios');
-            const botonTodosRoles = document.getElementById('seleccionar-todos-roles');
-            const botonTodosUsuarios = document.getElementById('seleccionar-todos-usuarios');
+            const picker = document.getElementById('roles-picker');
+            const toggle = document.getElementById('roles-picker-toggle');
+            const options = document.getElementById('roles-picker-options');
+            const done = document.getElementById('roles-picker-done');
+            const selectAll = document.getElementById('roles-select-all');
+            const count = document.getElementById('roles-selected-count');
+            const selectedList = document.getElementById('roles-selected-list');
+            const roles = [...document.querySelectorAll('[data-role-checkbox]')];
 
-            if (!contenedorUsuarios || !mensajeVacio) {
-                return;
-            }
+            if (!picker || !toggle || !options || !count || !selectedList) return;
 
-            const filasUsuarios = [...contenedorUsuarios.querySelectorAll('[data-usuario-rol]')];
-
-            const actualizarUsuarios = (limpiarOcultos = false) => {
-                const rolesSeleccionados = roles.filter((rol) => rol.checked).map((rol) => rol.value);
-                let visibles = 0;
-
-                filasUsuarios.forEach((fila) => {
-                    const mostrar = rolesSeleccionados.includes(fila.dataset.usuarioRol);
-                    fila.classList.toggle('hidden', !mostrar);
-
-                    if (!mostrar && limpiarOcultos) {
-                        const casilla = fila.querySelector('input[type="checkbox"]');
-                        if (casilla) {
-                            casilla.checked = false;
-                        }
-                    }
-
-                    if (mostrar) {
-                        visibles += 1;
-                    }
-                });
-
-                mensajeSeleccionaRol?.classList.toggle('hidden', rolesSeleccionados.length > 0);
-                mensajeVacio.classList.toggle('hidden', rolesSeleccionados.length === 0 || visibles > 0);
-                if (ayudaUsuarios) {
-                    ayudaUsuarios.textContent = rolesSeleccionados.length > 0
-                        ? 'Selecciona los usuarios activos que recibirán la notificación.'
-                        : 'Selecciona uno o varios roles para ver sus usuarios.';
-                }
+            const closePicker = () => {
+                options.hidden = true;
+                toggle.setAttribute('aria-expanded', 'false');
             };
 
-            roles.forEach((rol) => {
-                rol.addEventListener('change', () => actualizarUsuarios(true));
-            });
+            const updateSelection = () => {
+                const selected = roles.filter((role) => role.checked && !role.disabled);
+                count.textContent = String(selected.length);
+                selectedList.replaceChildren();
 
-            botonTodosRoles?.addEventListener('click', () => {
-                const seleccionarTodos = roles.some((rol) => !rol.checked);
-                roles.forEach((rol) => {
-                    rol.checked = seleccionarTodos;
+                selected.forEach((role) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1 text-xs font-medium text-primary-800';
+
+                    const name = document.createElement('span');
+                    name.textContent = role.dataset.roleName;
+
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'font-bold';
+                    remove.textContent = 'x';
+                    remove.setAttribute('aria-label', `Quitar rol ${role.dataset.roleName}`);
+                    remove.addEventListener('click', () => {
+                        role.checked = false;
+                        updateSelection();
+                    });
+
+                    chip.append(name, remove);
+                    selectedList.append(chip);
                 });
-                actualizarUsuarios(true);
-                botonTodosRoles.textContent = seleccionarTodos ? 'Quitar selección de roles' : 'Seleccionar todos';
+            };
+
+            toggle.addEventListener('click', () => {
+                options.hidden = !options.hidden;
+                toggle.setAttribute('aria-expanded', String(!options.hidden));
             });
-
-            botonTodosUsuarios?.addEventListener('click', () => {
-                const usuariosVisibles = filasUsuarios.filter((fila) => !fila.classList.contains('hidden'));
-                const seleccionarTodos = usuariosVisibles.some((fila) => !fila.querySelector('input[type="checkbox"]')?.checked);
-
-                usuariosVisibles.forEach((fila) => {
-                    const casilla = fila.querySelector('input[type="checkbox"]');
-                    if (casilla) {
-                        casilla.checked = seleccionarTodos;
-                    }
-                });
-
-                botonTodosUsuarios.textContent = seleccionarTodos
-                    ? 'Quitar selección de usuarios visibles'
-                    : 'Seleccionar todos los visibles';
+            done?.addEventListener('click', closePicker);
+            selectAll?.addEventListener('click', () => {
+                roles.forEach((role) => { if (!role.disabled) role.checked = true; });
+                updateSelection();
             });
-
-            actualizarUsuarios();
+            roles.forEach((role) => role.addEventListener('change', updateSelection));
+            document.addEventListener('click', (event) => {
+                if (!picker.contains(event.target)) closePicker();
+            });
+            updateSelection();
         })();
     </script>
 @endpush

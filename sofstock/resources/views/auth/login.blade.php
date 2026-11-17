@@ -69,7 +69,7 @@
                     type="email"
                     id="correo"
                     name="correo"
-                    value="{{ old('correo') }}"
+                    value="{{ old('correo', $correoRecordado ?? '') }}"
                     required
                     autofocus
                     autocomplete="username"
@@ -106,11 +106,13 @@
                         id="recordarme"
                         name="recordarme"
                         value="1"
-                        @checked(old('recordarme'))
+                        @checked(old('recordarme', filled($correoRecordado ?? null)))
                         class="mt-0.5 rounded border-gray-300 text-green-600 focus:ring-green-500"
                     >
                     <span>
-                        <span class="font-medium">Recordar</span>
+                        <span>
+                            <span class="block font-medium">Recordarme</span>
+                        </span>
                     </span>
                 </label>
             </div>
@@ -138,3 +140,4 @@
 
 </body>
 </html>
+

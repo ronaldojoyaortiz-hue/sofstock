@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role as PermissionRole;
 
 class UsuarioController extends Controller
 {
@@ -47,9 +48,9 @@ class UsuarioController extends Controller
     public function index()
     {
         if ($this->esAdministrador()) {
-            $usuarios = Usuario::with('rol')->paginate(15);
+            $usuarios = Usuario::with(['rol', 'roles'])->paginate(15);
         } else {
-            $usuarios = Usuario::with('rol')
+            $usuarios = Usuario::with(['rol', 'roles'])
                 ->where('id', auth()->id())
                 ->paginate(15);
         }
@@ -68,6 +69,7 @@ class UsuarioController extends Controller
 
         return view('usuario.create', [
             'roles' => $roles,
+            'rolesAdicionalesSeleccionados' => [],
             'tiposDocumento' => Usuario::TIPOS_DOCUMENTO,
             'generos' => Usuario::GENEROS,
         ]);
@@ -113,8 +115,10 @@ class UsuarioController extends Controller
                 'min:8',
                 'confirmed',
             ],
-            'id_rol' => [
-                'required',
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => [
+                'integer',
+                'distinct',
                 Rule::exists('roles', 'id_rol')->where(
                     fn ($query) => $query->whereRaw(
                         'LOWER(TRIM(nombre_rol)) NOT IN (?, ?, ?)',
@@ -125,6 +129,12 @@ class UsuarioController extends Controller
         ]);
 
         $contrasenaOriginal = $validated['contrasena'];
+        $rolesSeleccionados = array_values(array_unique(array_map(
+            'intval',
+            $validated['roles'] ?? []
+        )));
+        unset($validated['roles']);
+        $validated['id_rol'] = $rolesSeleccionados[0];
 
         $validated['contrasena'] = Hash::make($contrasenaOriginal);
         $validated['contrasena_cifrada'] = Crypt::encryptString(
@@ -137,7 +147,10 @@ class UsuarioController extends Controller
             $validated['genero_detalle'] = null;
         }
 
-        Usuario::create($validated);
+        DB::transaction(function () use ($validated, $rolesSeleccionados): void {
+            $usuario = Usuario::create($validated);
+            $this->sincronizarRoles($usuario, $rolesSeleccionados);
+        });
 
         return redirect()
             ->route('usuarios.index')
@@ -148,7 +161,7 @@ class UsuarioController extends Controller
     {
         $this->autorizarUsuario($id);
 
-        $usuario = Usuario::with('rol')->findOrFail($id);
+        $usuario = Usuario::with(['rol', 'roles'])->findOrFail($id);
 
         $contrasenaVisible = null;
 
@@ -172,7 +185,7 @@ class UsuarioController extends Controller
     {
         $this->autorizarUsuario($id);
 
-        $usuario = Usuario::findOrFail($id);
+        $usuario = Usuario::with('roles')->findOrFail($id);
 
         if ($this->esAdministrador()) {
             $roles = Rol::query()
@@ -187,9 +200,21 @@ class UsuarioController extends Controller
             $roles = collect();
         }
 
+        $nombresRolesAsignados = $usuario->roles
+            ->pluck('name')
+            ->map(fn (string $nombre): string => mb_strtolower(trim($nombre)));
+        $rolesAdicionalesSeleccionados = $roles
+            ->reject(fn (Rol $rol): bool => (int) $rol->id_rol === (int) $usuario->id_rol)
+            ->filter(fn (Rol $rol): bool => $nombresRolesAsignados->contains(
+                mb_strtolower(trim($rol->nombre_rol))
+            ))
+            ->pluck('id_rol')
+            ->all();
+
         return view('usuario.edit', [
             'usuario' => $usuario,
             'roles' => $roles,
+            'rolesAdicionalesSeleccionados' => $rolesAdicionalesSeleccionados,
             'tiposDocumento' => Usuario::TIPOS_DOCUMENTO,
             'generos' => Usuario::GENEROS,
         ]);
@@ -246,6 +271,23 @@ class UsuarioController extends Controller
                 'activo' => ['required', 'boolean'],
             ]);
 
+            if (! $usuario->esAdministrador()) {
+                $validatedRoles = $request->validate([
+                    'roles' => ['required', 'array', 'min:1'],
+                    'roles.*' => [
+                        'integer',
+                        'distinct',
+                        Rule::exists('roles', 'id_rol')->where(
+                            fn ($query) => $query->whereRaw(
+                                'LOWER(TRIM(nombre_rol)) NOT IN (?, ?, ?)',
+                                ['administrador', 'pendiente', 'secretaria']
+                            )
+                        ),
+                    ],
+                ]);
+                $validated['roles'] = $validatedRoles['roles'] ?? [];
+            }
+
             $validated['activo'] = $request->boolean('activo');
         } else {
             $validated = $request->validate([
@@ -287,11 +329,20 @@ class UsuarioController extends Controller
 
         $validated['fecha_actualizacion'] = now();
         $estadoActivoSolicitado = $validated['activo'] ?? $usuario->activo;
+        $rolesSeleccionados = null;
+        if ($this->esAdministrador() && ! $usuario->esAdministrador()) {
+            $rolesSeleccionados = array_values(array_unique(array_map(
+                'intval',
+                array_merge([(int) $validated['id_rol']], $validated['roles'] ?? [])
+            )));
+        }
+        unset($validated['roles']);
 
         $actualizado = DB::transaction(function () use (
             $usuario,
             $validated,
-            $estadoActivoSolicitado
+            $estadoActivoSolicitado,
+            $rolesSeleccionados
         ): bool {
             $usuarioBloqueado = Usuario::query()
                 ->lockForUpdate()
@@ -314,6 +365,9 @@ class UsuarioController extends Controller
             }
 
             $usuarioBloqueado->update($validated);
+            if ($rolesSeleccionados !== null) {
+                $this->sincronizarRoles($usuarioBloqueado, $rolesSeleccionados);
+            }
 
             return true;
         });
@@ -331,6 +385,19 @@ class UsuarioController extends Controller
         return redirect()
             ->route('usuarios.show', $usuario->id)
             ->with('success', 'Perfil actualizado correctamente.');
+    }
+
+    private function sincronizarRoles(Usuario $usuario, array $idsRolesLegados): void
+    {
+        $nombresRoles = Rol::query()
+            ->whereIn('id_rol', $idsRolesLegados)
+            ->pluck('nombre_rol');
+
+        $rolesPermisos = $nombresRoles->map(
+            fn (string $nombre): PermissionRole => PermissionRole::findOrCreate(trim($nombre), 'web')
+        );
+
+        $usuario->syncRoles($rolesPermisos);
     }
 
     public function restablecerContrasena($id)

@@ -1,16 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Permisos por rol')
-@section('page-title', 'Permisos por rol')
+@section('title', $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol')
+@section('page-title', $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol')
 
 @section('content')
     <div class="mb-6 flex items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Permisos por rol</h1>
+            <h1 class="text-2xl font-bold text-slate-800">{{ $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol' }}</h1>
             <p class="mt-1 text-sm text-slate-500">Define qué acciones puede realizar cada rol en cada módulo.</p>
         </div>
-        @if ($showMatrix && $canManage)
-            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles') }}">Volver a roles</x-button>
+        @if ($showRolePicker)
+            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles') }}">Volver</x-button>
+        @elseif ($showMatrix && $canManage)
+            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles', ['gestionar' => 1]) }}">Volver</x-button>
         @else
             <x-button href="{{ route('seguridad.permisos.roles', ['gestionar' => 1]) }}">Gestionar permisos</x-button>
         @endif
@@ -28,11 +30,29 @@
         </div>
     @endif
 
-    @unless ($showMatrix && $canManage)
+    @if ($showRolePicker)
+        <x-card class="mb-6">
+            <form action="{{ route('seguridad.permisos.roles') }}" method="GET" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="gestionar" value="1">
+                <div class="min-w-56 flex-1">
+                    <label for="permission-role-picker" class="mb-1.5 block text-sm font-medium text-slate-700">Escoge un rol</label>
+                    <select id="permission-role-picker" name="role_id" required class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">
+                        <option value="">Selecciona un rol</option>
+                        @foreach ($roles as $role)
+                            <option value="{{ $role->id }}">{{ ucfirst($role->name) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <x-button type="submit">Continuar</x-button>
+            </form>
+        </x-card>
+    @endif
+
+    @unless ($showRolePicker || ($showMatrix && $canManage))
     <x-card>
-        @if ($roles->isEmpty())
+        @if ($rolesConPermisos->isEmpty())
             <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                No hay roles registrados.
+                No hay roles con permisos asignados.
             </div>
         @else
             <div class="overflow-x-auto">
@@ -46,7 +66,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 bg-white">
-                        @foreach ($roles as $role)
+                        @foreach ($rolesConPermisos as $role)
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-4 font-mono text-sm text-slate-600">{{ $role->id }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-medium capitalize text-slate-800">{{ $role->name }}</td>
@@ -113,7 +133,11 @@
                     <h2 class="text-lg font-semibold capitalize text-slate-800">Permisos de {{ $selectedRole->name }}</h2>
                     <p class="mt-1 text-sm text-slate-500">
                         @if ($canManage)
-                            Marca cada permiso por separado. “Ver módulo” permite entrar; “Leer datos” permite consultar la información.
+                            @if ($selectedRole->permissions->isNotEmpty())
+                                Este rol ya tiene permisos asignados. Puedes revisarlos o modificarlos.
+                            @else
+                                Este rol todavía no tiene permisos asignados. Selecciona los que necesita.
+                            @endif
                         @else
                             Aquí puedes consultar los permisos asignados a cada módulo.
                         @endif
@@ -144,7 +168,7 @@
                                                 <th class="px-4 py-3">Permiso</th>
                                                 @foreach ($availableActions as $action => $permission)
                                                     <th class="px-4 py-3 text-center">
-                                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
+                                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'consultar' => 'Consultar', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
                                                     </th>
                                                 @endforeach
                                             </tr>
@@ -209,7 +233,7 @@
                             <div class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
                                 @forelse ($assignedActions as $action => $permission)
                                     <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
+                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'consultar' => 'Consultar', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
                                     </div>
                                 @empty
                                     @if ($assignedOther->isEmpty())

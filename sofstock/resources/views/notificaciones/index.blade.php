@@ -89,7 +89,7 @@
                             @endunless
 
                             @if ($puedeEliminarNotificaciones)
-                                <form method="POST" action="{{ route('notificaciones.destroy', $notificacion) }}" onsubmit="return confirm('¿Deseas eliminar esta notificación? Se eliminará para todos sus destinatarios.')">
+                                <form method="POST" action="{{ route('notificaciones.destroy', $notificacion) }}" onsubmit="return confirm('¿Deseas eliminar esta notificación solo de tu cuenta?')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500">

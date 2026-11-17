@@ -44,7 +44,7 @@
                 </div>
 
                 <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <x-button variant="secondary" href="{{ route('contratos.index') }}">Cancelar</x-button>
+                    <x-button variant="secondary" href="{{ route('contratos.index') }}">Volver a contratos</x-button>
                     <x-button type="submit">Continuar</x-button>
                 </div>
             </form>

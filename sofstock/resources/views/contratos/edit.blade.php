@@ -8,7 +8,7 @@
         <p class="text-sm text-slate-500">Inmueble {{ $inmobiliario->codigo }} · {{ $inmobiliario->direccion }}, {{ $inmobiliario->ciudad }}</p>
         <h1 class="mt-1 text-2xl font-bold text-slate-800">Editar contrato {{ $contrato->numero_contrato }}</h1>
     </div>
-    <x-card class="max-w-4xl">
+    <x-card class="w-full">
         @include('contratos._form')
     </x-card>
 @endsection

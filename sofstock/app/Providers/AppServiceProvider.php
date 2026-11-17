@@ -68,10 +68,12 @@ class AppServiceProvider extends ServiceProvider
 
             if ($usuario && Schema::hasTable('notificaciones') && Schema::hasTable('notificacion_usuario')) {
                 $noLeidas = $usuario->notificacionesRecibidas()
+                    ->wherePivotNull('oculta_at')
                     ->wherePivotNull('leida_at')
                     ->count();
 
                 $notificacionesNavbar = $usuario->notificacionesRecibidas()
+                    ->wherePivotNull('oculta_at')
                     ->with(['emisor:id,nombre,apellido', 'producto:id,nombre'])
                     ->orderByDesc('notificacion_usuario.created_at')
                     ->limit(5)

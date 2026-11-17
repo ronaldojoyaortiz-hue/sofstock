@@ -70,4 +70,16 @@ class Producto extends Model
             'id'
         )->withTimestamps();
     }
+
+    public function rolesDestinatariosAlertaStock(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Rol::class,
+            'producto_alerta_stock_rol',
+            'id_producto',
+            'id_rol',
+            'id',
+            'id_rol'
+        )->withTimestamps();
+    }
 }

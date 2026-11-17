@@ -6,14 +6,14 @@
     <title>Crear cuenta | SofStock</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-    <main class="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-lg">
+<body class="flex min-h-screen items-start justify-center bg-slate-100 px-4 py-6 sm:items-center sm:py-8">
+    <main class="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-lg sm:p-8">
         <h1 class="text-2xl font-bold text-slate-800">Crear cuenta</h1>
         <p class="mt-2 text-slate-600">El administrador debe aprobar tu solicitud antes de que puedas iniciar sesión.</p>
         @if ($errors->any())
-            <div class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
+            <div class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 md:col-span-2">{{ $errors->first() }}</div>
         @endif
-        <form method="POST" action="{{ route('register.store') }}" class="mt-6 space-y-5">
+        <form method="POST" action="{{ route('register.store') }}" class="mt-6 grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
             @csrf
             <div>
                 <label for="nombre" class="mb-2 block text-sm font-medium">Nombre</label>
@@ -72,7 +72,7 @@
                 <label for="contrasena_confirmation" class="mb-2 block text-sm font-medium">Confirmar contraseña</label>
                 <input id="contrasena_confirmation" name="contrasena_confirmation" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 p-3">
             </div>
-            <button class="w-full rounded-lg bg-green-600 py-3 font-semibold text-white hover:bg-green-700">Enviar solicitud</button>
+            <button class="w-full rounded-lg bg-green-600 py-3 font-semibold text-white hover:bg-green-700 md:col-span-2">Enviar solicitud</button>
         </form>
         <a href="{{ route('login') }}" class="mt-5 block text-center text-sm text-green-700">Volver al inicio de sesión</a>
     </main>

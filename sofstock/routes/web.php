@@ -71,12 +71,9 @@ Route::middleware([
     Route::get('/reportes', [ReporteController::class, 'index'])->middleware('permiso:reportes,ver')->name('reports.index');
     Route::get('/reportes/descargar', [ReporteController::class, 'descargar'])->middleware('permiso:reportes,ver')->name('reports.download');
     Route::post('/reportes/generar', [ReporteController::class, 'generar'])->middleware('permiso:reportes,crear')->name('reports.generate');
-    Route::put('/reportes/{reporte}', [ReporteController::class, 'actualizar'])->whereNumber('reporte')->middleware('permiso:reportes,editar')->name('reports.update');
     Route::delete('/reportes/{reporte}', [ReporteController::class, 'eliminar'])->whereNumber('reporte')->middleware('permiso:reportes,eliminar')->name('reports.destroy');
-    Route::get('/reportes/{reporte}/editar', [ReporteController::class, 'editar'])->whereNumber('reporte')->middleware('permiso:reportes,editar')->name('reports.edit');
     Route::get('/reportes/{reporte}', [ReporteController::class, 'show'])->whereNumber('reporte')->middleware('permiso:reportes,ver')->name('reports.show');
     Route::post('/reportes/presupuesto', [ReporteController::class, 'guardarPresupuesto'])->middleware('permiso:reportes,editar')->name('reports.budget');
-    Route::post('/reportes/egresos', [ReporteController::class, 'guardarEgreso'])->middleware('permiso:reportes,crear')->name('reports.expenses.store');
     Route::delete('/reportes/egresos/{egreso}', [ReporteController::class, 'eliminarEgreso'])->whereNumber('egreso')->middleware('permiso:reportes,eliminar')->name('reports.expenses.destroy');
     Route::post('/reportes/productos-danados', [ReporteController::class, 'guardarMerma'])->middleware('permiso:reportes,crear')->name('reports.spoilage.store');
     Route::resource('categorias', CategoriaController::class)->middleware('permiso:categorias');
@@ -85,9 +82,19 @@ Route::middleware([
     Route::resource('facturas', FacturaController::class)
         ->only(['index', 'show'])
         ->middleware('permiso:facturas');
+    Route::get('/facturas/crear', [DetalleFacturaController::class, 'create'])
+        ->middleware('permiso:detallefacturas,crear')
+        ->name('detallefacturas.create');
+    Route::post('/facturas', [DetalleFacturaController::class, 'store'])
+        ->middleware('permiso:detallefacturas,crear')
+        ->name('detallefacturas.store');
     Route::resource('detallefacturas', DetalleFacturaController::class)
-        ->except(['show'])
+        ->only(['edit', 'update'])
         ->middleware('permiso:detallefacturas');
+    Route::delete('/detallefacturas/{detallefactura}', [DetalleFacturaController::class, 'destroy'])
+        ->whereNumber('detallefactura')
+        ->middleware('permiso:detallefacturas,eliminar')
+        ->name('detallefacturas.destroy');
     Route::resource('proveedores', ProveedorController::class)->middleware('permiso:proveedores');
     Route::resource('usuarios', UsuarioController::class)->middleware('permiso:usuarios');
     Route::post('/usuarios/{id}/restablecer-contrasena', [UsuarioController::class, 'restablecerContrasena'])->middleware('permiso:usuarios,editar')->name('usuarios.restablecer-contrasena');
@@ -100,13 +107,15 @@ Route::middleware([
         ->whereNumber('acta')
         ->middleware('permiso:actas,ver')
         ->name('actas.pdf');
+    Route::get('/actas/{acta}/archivos/{indice}', [ActaController::class, 'archivo'])
+        ->whereNumber(['acta', 'indice'])
+        ->middleware('permiso:actas,ver')
+        ->name('actas.archivos.show');
     Route::patch('/actas/{acta}/estado', [ActaController::class, 'actualizarEstado'])
         ->whereNumber('acta')
         ->middleware('permiso:actas,editar')
         ->name('actas.estado');
-    Route::resource('actas', ActaController::class)
-        ->except(['edit', 'update'])
-        ->middleware('permiso:actas');
+    Route::resource('actas', ActaController::class)->middleware('permiso:actas');
     Route::get('/contratos/crear', [ContratoController::class, 'createGlobal'])->middleware('permiso:contratos,crear')->name('contratos.create');
     Route::post('/contratos/crear', [ContratoController::class, 'selectInmueble'])->middleware('permiso:contratos,crear')->name('contratos.select-inmueble');
     Route::get('/inmuebles/{inmueble}/archivos/{indice}', [InmobiliarioController::class, 'archivo'])->whereNumber(['inmueble', 'indice'])->middleware('permiso:inmuebles,ver')->name('inmuebles.archivos.show');
@@ -132,18 +141,18 @@ Route::middleware([
     foreach ($consultasPorModulo as $tipoConsulta => $permisoModulo) {
         Route::get("/consultas/{$tipoConsulta}", [ConsultasController::class, 'listar'])
             ->defaults('tipoConsulta', $tipoConsulta)
-            ->middleware("permiso:{$permisoModulo},ver")
+            ->middleware("permiso:{$permisoModulo},consultar")
             ->name("consultas.{$tipoConsulta}.index");
 
         Route::get("/consultas/{$tipoConsulta}/{id}", [ConsultasController::class, 'detalle'])
             ->whereNumber('id')
             ->defaults('tipoConsulta', $tipoConsulta)
-            ->middleware("permiso:{$permisoModulo},ver")
+            ->middleware("permiso:{$permisoModulo},consultar")
             ->name("consultas.{$tipoConsulta}.detalle");
     }
 
     Route::get('/consultas/reportes/registros/{tipoRegistro}/{id}', [ConsultasController::class, 'detalleReporte'])
         ->whereNumber('id')
-        ->middleware('permiso:reportes,ver')
+        ->middleware('permiso:reportes,consultar')
         ->name('consultas.reportes.registro');
 });

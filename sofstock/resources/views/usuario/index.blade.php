@@ -24,6 +24,7 @@
                 <table class="min-w-full divide-y divide-slate-200">
                     <thead class="bg-slate-100">
                         <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">ID</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Nombre</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Correo</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Rol</th>
@@ -34,9 +35,18 @@
                     <tbody class="bg-white divide-y divide-slate-200">
                         @foreach ($usuarios as $usuario)
                             <tr>
+                                <td class="px-6 py-4 whitespace-nowrap font-mono text-sm text-slate-600">{{ $usuario->id }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $usuario->nombre }} {{ $usuario->apellido }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $usuario->correo }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap">{{ $usuario->rol->nombre_rol }}</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @forelse ($usuario->roles as $rolAsignado)
+                                            <span class="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">{{ $rolAsignado->name }}</span>
+                                        @empty
+                                            <span class="text-sm text-slate-600">{{ $usuario->rol?->nombre_rol ?? 'Sin rol asignado' }}</span>
+                                        @endforelse
+                                    </div>
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="rounded-full px-2 py-1 text-xs font-medium {{ $usuario->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
                                         {{ $usuario->activo ? 'Activo' : 'Inactivo' }}

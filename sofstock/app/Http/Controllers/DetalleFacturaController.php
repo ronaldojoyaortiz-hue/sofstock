@@ -14,13 +14,6 @@ class DetalleFacturaController extends Controller
     {
     }
 
-    public function index(): View
-    {
-        return view('detallefacturas.index', [
-            'facturas' => $this->facturaService->listarTodo(),
-        ]);
-    }
-
     public function create(): View
     {
         return view('detallefacturas.create', [
@@ -68,7 +61,7 @@ class DetalleFacturaController extends Controller
     {
         $this->facturaService->eliminar($detallefactura);
 
-        return redirect()->route('detallefacturas.index')
+        return redirect()->route('facturas.index')
             ->with('success', 'Factura eliminada correctamente.');
     }
 }

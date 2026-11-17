@@ -8,7 +8,7 @@
         <div>
             <a href="{{ route('consultas.index') }}" class="text-sm font-medium text-primary-700 hover:text-primary-900">← Todas las consultas</a>
             <h1 class="mt-2 text-2xl font-bold text-slate-800">{{ $modulo['titulo'] }}</h1>
-            <p class="mt-1 text-sm text-slate-500">{{ $modulo['descripcion'] }} Los registros aparecen al abrir esta página; puedes filtrar por un criterio.</p>
+            <p class="mt-1 text-sm text-slate-500">{{ $modulo['descripcion'] }} Selecciona un criterio y pulsa Buscar para consultar los registros.</p>
         </div>
     </div>
 
@@ -18,7 +18,7 @@
         </div>
     @endif
     @if ($tipoConsulta === 'inmuebles')
-        <p class="mb-4 text-xs text-slate-500">La disponibilidad se determina por el estado registrado: solo los inmuebles con estado “Disponible” se muestran como disponibles.</p>
+        <p class="mb-4 text-xs text-slate-500">La ganancia neta estimada se calcula restando de las ventas los gastos, las compras a proveedores y las p&eacute;rdidas por productos da&ntilde;ados.</p>
     @endif
 
     <form method="GET" action="{{ route("consultas.{$tipoConsulta}.index") }}" class="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -112,15 +112,11 @@
                 <p class="mt-2 text-xl font-bold text-slate-800">{{ number_format($resumen['productos_danados'] ?? 0, 0, ',', '.') }}</p>
             </div>
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-sm text-slate-500">Inversiones en productos</p>
-                <p class="mt-2 text-xl font-bold text-slate-800">${{ number_format((float) ($resumen['inversiones'] ?? 0), 2, ',', '.') }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-sm text-slate-500">Otros egresos</p>
+                <p class="text-sm text-slate-500">Gastos y compras a proveedores</p>
                 <p class="mt-2 text-xl font-bold text-slate-800">${{ number_format((float) ($resumen['gastos'] ?? 0), 2, ',', '.') }}</p>
             </div>
         </div>
-        <p class="mb-4 text-xs text-slate-500">La ganancia neta estimada se calcula con las ventas pagadas menos inversiones, gastos y pérdidas por productos dañados.</p>
+        <p class="mb-4 text-xs text-slate-500">La ganancia neta estimada se calcula restando de las ventas los gastos, las compras a proveedores y las p&eacute;rdidas por productos da&ntilde;ados.</p>
     @endif
 
     @if ($filas)
@@ -142,7 +138,13 @@
                                     <td class="whitespace-nowrap px-5 py-4">{{ data_get($fila['campos'], $columna, '—') ?: '—' }}</td>
                                 @endforeach
                                 <td class="whitespace-nowrap px-5 py-4 text-right">
-                                    <a href="{{ $fila['url'] }}" class="font-medium text-primary-700 hover:text-primary-900">Ver información</a>
+                                    <a
+                                        href="{{ $fila['url'] }}"
+                                        class="inline-flex rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        title="Ver información"
+                                        aria-label="Ver información">
+                                        <span class="block h-5 w-5" aria-hidden="true">@include('layouts.partials.icons', ['icon' => 'eye'])</span>
+                                    </a>
                                 </td>
                             </tr>
                         @empty
@@ -157,7 +159,7 @@
         </div>
     @else
         <div class="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500">
-            No hay registros disponibles para mostrar.
+            Selecciona un criterio y pulsa <strong>Buscar</strong> para consultar los registros.
         </div>
     @endif
 

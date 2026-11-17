@@ -70,7 +70,7 @@
             </div>
 
             <div class="flex justify-end gap-3">
-                <x-button variant="secondary" href="{{ route('detallefacturas.index') }}">Cancelar</x-button>
+                <x-button variant="secondary" href="{{ route('facturas.index') }}">Volver a facturas</x-button>
                 <x-button type="submit">Guardar factura</x-button>
             </div>
         </form>
@@ -95,7 +95,7 @@
 
             const buildRow = (preset = {}) => {
                 const row = document.createElement('div');
-                row.className = 'grid gap-3 md:grid-cols-4';
+                row.className = 'grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4';
                 row.dataset.facturaRow = 'true';
 
                 const selectedProductId = preset.id_producto ?? '';

@@ -154,7 +154,7 @@ class ConsultasSistemaService
                 'precio_max' => ['nullable', 'numeric', 'min:0'],
             ],
             'reportes' => [
-                'seccion' => ['nullable', 'in:resumen,ventas,egresos,inversiones,productos_daniados,presupuestos'],
+                'seccion' => ['nullable', 'in:resumen,ventas,egresos,productos_daniados,presupuestos'],
                 'fecha_desde' => ['nullable', 'date'],
                 'fecha_hasta' => ['nullable', 'date'],
             ],
@@ -235,8 +235,7 @@ class ConsultasSistemaService
                 $this->selectValores('seccion', 'Consulta', [
                     'resumen' => 'Resumen financiero y reportes guardados',
                     'ventas' => 'Ventas pagadas',
-                    'egresos' => 'Egresos',
-                    'inversiones' => 'Inversiones en productos',
+                    'egresos' => 'Gastos y compras a proveedores',
                     'productos_daniados' => 'Productos dañados',
                     'presupuestos' => 'Presupuestos mensuales',
                 ]),
@@ -612,7 +611,7 @@ class ConsultasSistemaService
             $secciones[] = $this->seccionCampos('Relaciones', [
                 'Producto' => $registro->producto?->nombre ?? 'No asociado',
                 'Proveedor' => $registro->proveedor?->razon_social ?? 'No asociado',
-                'Tipo de movimiento' => $registro->tipo === 'inversion_producto' ? 'Inversión en productos' : 'Gasto',
+                'Tipo de movimiento' => 'Gasto',
             ]);
         } elseif ($registro instanceof MermaProducto) {
             $secciones[] = $this->seccionCampos('Producto relacionado', [
@@ -627,8 +626,10 @@ class ConsultasSistemaService
             $secciones[] = $this->seccionCampos('Resumen financiero', [
                 'Período' => $datos['etiqueta'] ?? $registro->tipo_reporte,
                 'Ingresos por ventas pagadas' => $this->formatear($resumen['ingresos'] ?? null, 'total'),
-                'Inversiones en productos' => $this->formatear($resumen['inversiones'] ?? null, 'total'),
-                'Otros gastos' => $this->formatear($resumen['otros_gastos'] ?? null, 'total'),
+                'Gastos y compras a proveedores' => $this->formatear(
+                    $resumen['gastos'] ?? ((float) ($resumen['inversiones'] ?? 0) + (float) ($resumen['otros_gastos'] ?? 0)),
+                    'total'
+                ),
                 'Pérdida por productos dañados' => $this->formatear($resumen['perdida_productos'] ?? null, 'total'),
                 'Ganancia o pérdida neta' => $this->formatear($resumen['resultado'] ?? null, 'total'),
                 'Presupuesto inicial' => $this->formatear($resumen['presupuesto_inicial'] ?? null, 'total'),
@@ -645,11 +646,11 @@ class ConsultasSistemaService
                 ])->all()
             );
             $secciones[] = $this->seccionTabla(
-                'Inversiones y gastos',
+                'Gastos y compras a proveedores',
                 ['Fecha', 'Tipo', 'Producto', 'Proveedor', 'Detalle', 'Monto'],
                 collect($datos['movimientos'] ?? [])->map(fn (array $movimiento): array => [
                     $this->formatear($movimiento['fecha'] ?? null, 'fecha'),
-                    $movimiento['tipo'] ?? '—',
+                    ($movimiento['tipo'] ?? '') === 'inversion_producto' ? 'Gasto' : ($movimiento['tipo'] ?? 'Gasto'),
                     $movimiento['producto'] ?? '—',
                     $movimiento['proveedor'] ?? '—',
                     $movimiento['descripcion'] ?? '—',
@@ -1011,7 +1012,9 @@ class ConsultasSistemaService
     private function puedeConsultar(Usuario $usuario, string $modulo): bool
     {
         return $usuario->esAdministrador()
-            || ($usuario->can("acceder {$modulo}") && $usuario->can("ver {$modulo}"));
+            || ($usuario->can("acceder {$modulo}")
+                && $usuario->can("ver {$modulo}")
+                && $usuario->can("consultar {$modulo}"));
     }
 
     private function validarTipo(string $tipo): void

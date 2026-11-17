@@ -23,14 +23,13 @@
                             <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                                 <input id="seleccionar-todas-auditorias" type="checkbox"
                                     class="rounded border-gray-300 text-red-600 focus:ring-red-500">
-                                Seleccionar todas las auditorías (todas las páginas)
+                                Seleccionar todo
                             </label>
-                            <span id="seleccionar-todas-auditorias-ayuda" class="hidden text-sm text-slate-600">
-                                Se incluirán también las auditorías de las demás páginas.
-                            </span>
                             <button id="eliminar-auditorias-seleccionadas-boton" type="submit" disabled
-                                class="inline-flex items-center rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">
-                                Eliminar
+                                class="inline-flex items-center justify-center rounded-md bg-red-50 p-2 text-red-700 transition hover:bg-red-100 hover:text-red-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                title="Eliminar auditorías seleccionadas"
+                                aria-label="Eliminar auditorías seleccionadas">
+                                <span class="block h-5 w-5" aria-hidden="true">@include('layouts.partials.icons', ['icon' => 'trash'])</span>
                             </button>
                         </div>
                     </form>
@@ -187,7 +186,6 @@
             const botonEliminarSeleccionadas = document.getElementById('eliminar-auditorias-seleccionadas-boton');
             const accionesSeleccionadas = document.getElementById('acciones-auditorias-seleccionadas');
             const seleccionarTodasValor = document.getElementById('seleccionar-todas-auditorias-valor');
-            const seleccionarTodasAyuda = document.getElementById('seleccionar-todas-auditorias-ayuda');
             const actualizarSeleccion = () => {
                 const seleccionadas = Array.from(auditoriasSeleccionadas).filter((checkbox) => checkbox.checked).length;
                 const todasSeleccionadas = seleccionarTodasValor.value === '1';
@@ -203,7 +201,6 @@
 
             seleccionarTodas?.addEventListener('change', function () {
                 seleccionarTodasValor.value = this.checked ? '1' : '0';
-                seleccionarTodasAyuda.classList.toggle('hidden', !this.checked);
                 actualizarSeleccion();
             });
             auditoriasSeleccionadas.forEach((checkbox) => {

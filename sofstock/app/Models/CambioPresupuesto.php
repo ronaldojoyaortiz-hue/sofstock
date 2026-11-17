@@ -26,4 +26,9 @@ class CambioPresupuesto extends Model
     {
         return $this->belongsTo(Usuario::class, 'id_usuario', 'id');
     }
+
+    public function presupuestoMensual(): BelongsTo
+    {
+        return $this->belongsTo(PresupuestoMensual::class, 'mes', 'mes');
+    }
 }

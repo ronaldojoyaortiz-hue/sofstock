@@ -9,8 +9,8 @@
         <p class="mt-1 text-sm text-slate-500">Crea una categoría para organizar los productos.</p>
     </div>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('categorias.store') }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('categorias.store') }}" method="POST" class="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
             @csrf
 
             <x-input name="nombre" label="Nombre" :value="old('nombre')" required />
@@ -28,8 +28,8 @@
                 </select>
             </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('categorias.index') }}">Cancelar</x-button>
+            <div class="flex flex-col-reverse gap-3 md:col-span-2 sm:flex-row sm:justify-end">
+                <x-button variant="secondary" href="{{ route('categorias.index') }}">Volver a categorías</x-button>
                 <x-button type="submit">Guardar categoría</x-button>
             </div>
         </form>

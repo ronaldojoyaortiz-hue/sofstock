@@ -44,6 +44,10 @@ class AuditoriaRepository
                     ->whereColumn('auditoria_usuario_oculta.id_auditoria', 'auditorias.id_auditoria')
                     ->where('auditoria_usuario_oculta.id_usuario', $usuarioId);
             })
+            ->whereNot(function ($query): void {
+                $query->where('modulo', 'Auditorias')
+                    ->where('descripcion', 'like', 'DELETE auditorias.destroy-selected respondió HTTP %');
+            })
             ->orderByDesc('created_at');
 
         if (!empty($filtros['usuario'])) {

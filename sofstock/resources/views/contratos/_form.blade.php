@@ -73,7 +73,7 @@
     </div>
 
     <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-        <x-button variant="secondary" href="{{ route('inmuebles.contratos.index', $inmobiliario->id_inmueble) }}">Cancelar</x-button>
+        <x-button variant="secondary" href="{{ route('inmuebles.contratos.index', $inmobiliario->id_inmueble) }}">Volver a contratos</x-button>
         <x-button type="submit">{{ $editando ? 'Guardar cambios' : 'Registrar contrato' }}</x-button>
     </div>
 </form>

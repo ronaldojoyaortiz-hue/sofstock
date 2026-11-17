@@ -48,22 +48,71 @@
     <style>
         [x-cloak] { display: none !important; }
         body { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; font-size: var(--sofstock-font-size, 16px); }
+        main { min-width: 0; max-width: 100%; }
+        main :where(input, select, textarea, button) { max-width: 100%; }
+        main :where(img, video, canvas) { max-width: 100%; height: auto; }
+        @media (max-width: 640px) {
+            main { overflow-x: hidden; }
+            main table { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+            main pre, main code { overflow-wrap: anywhere; }
+        }
         html.dark body { background-color: #0f172a; color: #e2e8f0; }
+        html.dark { color-scheme: dark; background-color: #0f172a; }
         html.dark .bg-white { background-color: #1e293b !important; }
+        html.dark .bg-gray-50, html.dark .bg-gray-100 { background-color: #0f172a !important; }
+        html.dark .bg-gray-200 { background-color: #334155 !important; }
         html.dark .bg-slate-50 { background-color: #0f172a !important; }
         html.dark .bg-slate-100 { background-color: #334155 !important; }
         html.dark .bg-slate-200 { background-color: #475569 !important; }
+        html.dark .bg-blue-50, html.dark .bg-indigo-50, html.dark .bg-violet-50,
+        html.dark .bg-emerald-50, html.dark .bg-green-50, html.dark .bg-amber-50,
+        html.dark .bg-yellow-50, html.dark .bg-orange-50, html.dark .bg-red-50,
+        html.dark .bg-rose-50 { background-color: #1e293b !important; }
+        html.dark .bg-blue-100, html.dark .bg-indigo-100, html.dark .bg-violet-100,
+        html.dark .bg-emerald-100, html.dark .bg-green-100, html.dark .bg-amber-100,
+        html.dark .bg-yellow-100, html.dark .bg-orange-100, html.dark .bg-red-100,
+        html.dark .bg-rose-100 { background-color: #334155 !important; }
         html.dark .text-slate-900, html.dark .text-slate-800 { color: #f1f5f9 !important; }
         html.dark .text-slate-700, html.dark .text-slate-600 { color: #cbd5e1 !important; }
         html.dark .text-slate-500 { color: #94a3b8 !important; }
+        html.dark .text-gray-900, html.dark .text-gray-800 { color: #f1f5f9 !important; }
+        html.dark .text-gray-700, html.dark .text-gray-600 { color: #cbd5e1 !important; }
+        html.dark .text-gray-500 { color: #94a3b8 !important; }
+        html.dark .text-emerald-800, html.dark .text-green-800 { color: #6ee7b7 !important; }
+        html.dark .text-amber-800, html.dark .text-yellow-800 { color: #fcd34d !important; }
+        html.dark .text-red-800, html.dark .text-rose-800 { color: #fda4af !important; }
+        html.dark .text-blue-800, html.dark .text-indigo-800 { color: #93c5fd !important; }
+        html.dark [class~="text-blue-600"], html.dark [class~="text-blue-700"],
+        html.dark [class~="text-blue-800"], html.dark [class~="text-blue-900"],
+        html.dark [class~="text-indigo-600"], html.dark [class~="text-indigo-700"],
+        html.dark [class~="text-indigo-800"], html.dark [class~="text-indigo-900"],
+        html.dark [class~="text-violet-600"], html.dark [class~="text-violet-700"],
+        html.dark [class~="text-violet-800"], html.dark [class~="text-violet-900"],
+        html.dark [class~="text-purple-600"], html.dark [class~="text-purple-700"],
+        html.dark [class~="text-purple-800"], html.dark [class~="text-purple-900"],
+        html.dark [class~="text-cyan-600"], html.dark [class~="text-cyan-700"],
+        html.dark [class~="text-cyan-800"], html.dark [class~="text-cyan-900"],
+        html.dark [class~="text-teal-600"], html.dark [class~="text-teal-700"],
+        html.dark [class~="text-teal-800"], html.dark [class~="text-teal-900"] { color: #a5b4fc !important; }
+        html.dark [class~="text-emerald-600"], html.dark [class~="text-emerald-700"],
+        html.dark [class~="text-green-600"], html.dark [class~="text-green-700"] { color: #6ee7b7 !important; }
+        html.dark [class~="text-amber-600"], html.dark [class~="text-amber-700"],
+        html.dark [class~="text-yellow-600"], html.dark [class~="text-yellow-700"],
+        html.dark [class~="text-orange-600"], html.dark [class~="text-orange-700"] { color: #fcd34d !important; }
+        html.dark [class~="text-red-600"], html.dark [class~="text-red-700"],
+        html.dark [class~="text-rose-600"], html.dark [class~="text-rose-700"] { color: #fda4af !important; }
         html.dark .border-slate-100, html.dark .border-slate-200,
         html.dark .border-slate-300 { border-color: #475569 !important; }
+        html.dark .border-gray-100, html.dark .border-gray-200,
+        html.dark .border-gray-300 { border-color: #475569 !important; }
         html.dark input:not([type='checkbox']):not([type='radio']),
         html.dark select, html.dark textarea { background-color: #1e293b; color: #f1f5f9; border-color: #475569; }
         html.dark input::placeholder, html.dark textarea::placeholder { color: #94a3b8; }
         html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155; }
         html.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
         html.dark .hover\:bg-slate-100:hover { background-color: #475569 !important; }
+        html.dark .hover\:bg-gray-50:hover { background-color: #334155 !important; }
+        html.dark .hover\:bg-gray-100:hover { background-color: #475569 !important; }
     </style>
 
     @stack('styles')
@@ -96,7 +145,7 @@
         <div class="flex-1 flex flex-col min-w-0 transition-[padding] duration-200" :class="sidebarVisible ? 'lg:pl-64' : 'lg:pl-0'">
             @include('layouts.partials.navbar')
 
-            <main class="flex-1 p-4 sm:p-6 lg:p-8">
+            <main class="min-w-0 flex-1 p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-20">
                 @if (session('success'))
                     <x-alert type="success" class="mb-6">{{ session('success') }}</x-alert>
                 @endif

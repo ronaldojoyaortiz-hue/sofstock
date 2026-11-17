@@ -35,7 +35,7 @@ class ReporteController extends Controller
             'reportes' => Schema::hasTable('reportes_generados')
                 ? ReporteGenerado::query()->latest()->paginate(10)
                 : collect(),
-            'productos' => Producto::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre', 'stock_actual', 'precio_base']),
+            'productos' => Producto::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre', 'stock_actual', 'precio_base', 'id_proveedor']),
             'fechaPredeterminada' => now()->toDateString(),
         ]);
     }
@@ -67,36 +67,6 @@ class ReporteController extends Controller
     public function show(ReporteGenerado $reporte): View
     {
         return view('reportes.show', compact('reporte'));
-    }
-
-    public function editar(ReporteGenerado $reporte): View
-    {
-        $referencia = match ($reporte->tipo_reporte) {
-            'semanal', 'diario' => $reporte->fecha_desde->toDateString(),
-            'anual' => $reporte->fecha_desde->format('Y'),
-            default => $reporte->fecha_desde->format('Y-m'),
-        };
-
-        return view('reportes.edit', compact('reporte', 'referencia'));
-    }
-
-    public function actualizar(Request $request, ReporteGenerado $reporte): RedirectResponse
-    {
-        $filtros = $this->validarFiltros($request);
-        $rango = $this->construirRango($filtros);
-
-        if (! $this->tablasFinancierasDisponibles()) {
-            return back()->with('error', 'No se puede actualizar el reporte hasta aplicar las migraciones pendientes.');
-        }
-
-        $reporte->update([
-            'tipo_reporte' => $rango['periodo'],
-            'fecha_desde' => $rango['desde']->toDateString(),
-            'fecha_hasta' => $rango['hasta']->toDateString(),
-            'datos' => $this->datosReporte($rango),
-        ]);
-
-        return redirect()->route('reports.show', $reporte)->with('success', 'El reporte se actualizó correctamente.');
     }
 
     public function eliminar(ReporteGenerado $reporte): RedirectResponse
@@ -138,8 +108,8 @@ class ReporteController extends Controller
             ->get();
 
         $ingresos = (float) $facturas->sum('total');
-        $inversiones = (float) $egresos->where('tipo', 'inversion_producto')->sum('monto');
-        $otrosGastos = (float) $egresos->where('tipo', 'gasto')->sum('monto');
+        $inversiones = 0.0;
+        $otrosGastos = (float) $egresos->sum('monto');
         $perdidaProductos = (float) $mermas->sum('valor_perdida');
         $presupuesto = $rango['periodo'] === 'mensual'
             ? PresupuestoMensual::query()->whereDate('mes', $rango['desde']->copy()->startOfMonth()->toDateString())->first()
@@ -151,6 +121,7 @@ class ReporteController extends Controller
                 'presupuesto_inicial' => $presupuesto?->presupuesto_inicial,
                 'ingresos' => $ingresos,
                 'inversiones' => $inversiones,
+                'gastos' => $otrosGastos,
                 'otros_gastos' => $otrosGastos,
                 'perdida_productos' => $perdidaProductos,
                 'resultado' => $ingresos - $inversiones - $otrosGastos - $perdidaProductos,
@@ -165,7 +136,7 @@ class ReporteController extends Controller
                 'total' => (float) $factura->total,
             ])->values()->all(),
             'movimientos' => $egresos->map(fn (EgresoMensual $egreso) => [
-                'tipo' => $egreso->tipo,
+                'tipo' => 'gasto',
                 'producto' => $egreso->producto?->nombre,
                 'proveedor' => $egreso->proveedor?->razon_social,
                 'descripcion' => $egreso->descripcion,
@@ -206,8 +177,8 @@ class ReporteController extends Controller
         $mermas = $tablasFinancierasListas
             ? MermaProducto::query()->whereBetween('fecha', [$desde, $hasta])->get()
             : collect();
-        $inversiones = (float) $egresos->where('tipo', 'inversion_producto')->sum('monto');
-        $otrosGastos = (float) $egresos->where('tipo', 'gasto')->sum('monto');
+        $inversiones = 0.0;
+        $otrosGastos = (float) $egresos->sum('monto');
         $perdidaProductos = (float) $mermas->sum('valor_perdida');
         $periodoMensual = $rango['periodo'] === 'mensual';
         $presupuesto = $periodoMensual && $tablasFinancierasListas
@@ -237,8 +208,7 @@ class ReporteController extends Controller
             fputcsv($archivo, ['Ingresos por ventas pagadas', number_format($ingresos, 2, '.', '')], ';');
 
             if ($tablasFinancierasListas) {
-                fputcsv($archivo, ['Inversión en productos', number_format($inversiones, 2, '.', '')], ';');
-                fputcsv($archivo, ['Otros gastos', number_format($otrosGastos, 2, '.', '')], ';');
+                fputcsv($archivo, ['Gastos y compras a proveedores', number_format($otrosGastos, 2, '.', '')], ';');
                 fputcsv($archivo, ['Pérdida por mermas de productos', number_format($perdidaProductos, 2, '.', '')], ';');
                 fputcsv($archivo, ['Ganancia / pérdida', number_format($ingresos - $inversiones - $otrosGastos - $perdidaProductos, 2, '.', '')], ';');
                 if ($periodoMensual && $presupuesto) {
@@ -246,14 +216,14 @@ class ReporteController extends Controller
                     fputcsv($archivo, ['Presupuesto final', number_format((float) $presupuesto->presupuesto_inicial + $ingresos - $inversiones - $otrosGastos, 2, '.', '')], ';');
                 }
             } else {
-                fputcsv($archivo, ['Inversiones, gastos y pérdidas', 'Requieren aplicar las migraciones pendientes'], ';');
+                fputcsv($archivo, ['Gastos, compras y pérdidas', 'Requieren aplicar las migraciones pendientes'], ';');
             }
 
             fputcsv($archivo, [], ';');
-            fputcsv($archivo, ['Inversiones y gastos', 'Producto', 'Proveedor', 'Detalle', 'Fecha', 'Monto'], ';');
+            fputcsv($archivo, ['Gastos y compras a proveedores', 'Producto', 'Proveedor', 'Detalle', 'Fecha', 'Monto'], ';');
             foreach ($egresos as $egreso) {
                 fputcsv($archivo, [
-                    $egreso->tipo === 'inversion_producto' ? 'Inversión en productos' : 'Otro gasto',
+                    'Gasto',
                     $egreso->producto?->nombre ?? '',
                     $egreso->proveedor?->razon_social ?? '',
                     $egreso->descripcion,
@@ -311,48 +281,6 @@ class ReporteController extends Controller
             'referencia' => $datos['mes'] . '-01',
         ])
             ->with('success', 'El presupuesto inicial del mes se guardó correctamente.');
-    }
-
-    public function guardarEgreso(Request $request): RedirectResponse
-    {
-        $filtros = $this->validarFiltros($request);
-        $datos = $request->validate([
-            'fecha' => ['required', 'date'],
-            'tipo' => ['required', 'in:inversion_producto,gasto'],
-            'descripcion' => ['nullable', 'required_if:tipo,gasto', 'string', 'max:180'],
-            'id_producto' => ['nullable', 'required_if:tipo,inversion_producto', 'integer', 'exists:productos,id'],
-            'monto' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-        ]);
-
-        $rango = $this->construirRango($filtros);
-        $fecha = Carbon::parse($datos['fecha']);
-        if ($fecha->lt($rango['desde']) || $fecha->gt($rango['hasta'])) {
-            return back()->withErrors(['fecha' => 'La fecha debe pertenecer al período seleccionado.'])->withInput();
-        }
-
-        $producto = null;
-        if ($datos['tipo'] === 'inversion_producto') {
-            $producto = Producto::with('proveedor')->findOrFail($datos['id_producto']);
-            if (! $producto->proveedor) {
-                return back()->withErrors([
-                    'id_producto' => 'Asigna un proveedor a este producto antes de registrar la inversión.',
-                ])->withInput();
-            }
-        }
-
-        EgresoMensual::query()->create([
-            'fecha' => $datos['fecha'],
-            'tipo' => $datos['tipo'],
-            'descripcion' => filled($datos['descripcion'] ?? null)
-                ? trim($datos['descripcion'])
-                : 'Compra de producto',
-            'monto' => $datos['monto'],
-            'id_producto' => $producto?->getKey(),
-            'id_proveedor' => $producto?->id_proveedor,
-        ]);
-
-        return redirect()->route('reports.index', $filtros)
-            ->with('success', 'El movimiento se registró correctamente.');
     }
 
     public function eliminarEgreso(Request $request, EgresoMensual $egreso): RedirectResponse

@@ -9,8 +9,8 @@
         <p class="mt-1 text-sm text-slate-500">Actualiza los datos del inmueble {{ $inmobiliario->codigo }}.</p>
     </div>
 
-    <x-card class="max-w-4xl">
-        <form action="{{ route('inmuebles.update', $inmobiliario->id_inmueble) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+    <x-card class="w-full">
+        <form action="{{ route('inmuebles.update', $inmobiliario->id_inmueble) }}" method="POST" class="space-y-6">
             @csrf
             @method('PUT')
             @if ($errors->any())
@@ -58,9 +58,7 @@
                     <textarea id="observaciones" name="observaciones" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500">{{ old('observaciones', $inmobiliario->observaciones) }}</textarea>
                 </div>
                 <div class="sm:col-span-2">
-                    <label for="archivos" class="mb-1.5 mt-4 block text-sm font-medium text-slate-700">Agregar documentos al inmueble</label>
-                    <input id="archivos" name="archivos[]" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx" multiple class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">
-                    <p class="mt-1 text-xs text-slate-500">PDF, Word, Excel o imágenes; máximo 10 MB cada uno. Los documentos actuales se conservarán.</p>
+
                     @if ($inmobiliario->archivos)
                         <ul class="mt-3 space-y-1 text-sm">
                             @foreach ($inmobiliario->archivos as $indice => $archivo)
@@ -72,7 +70,7 @@
             </div>
 
             <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('inmuebles.index') }}">Cancelar</x-button>
+                <x-button variant="secondary" href="{{ route('inmuebles.index') }}">Volver a inmuebles</x-button>
                 <x-button type="submit">Guardar cambios</x-button>
             </div>
         </form>

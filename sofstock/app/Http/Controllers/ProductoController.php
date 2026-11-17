@@ -5,10 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Proveedores;
-use App\Models\Usuario;
 use App\Services\ProductoService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class ProductoController extends Controller
 {
@@ -31,11 +29,7 @@ class ProductoController extends Controller
     {
         $categorias = Categoria::where('activa', true)->get();
         $proveedores = Proveedores::orderBy('razon_social')->get();
-        $usuariosAlertaStock = auth()->user()?->esAdministrador()
-            ? Usuario::query()->where('activo', true)->orderBy('nombre')->orderBy('apellido')->get(['id', 'nombre', 'apellido', 'correo'])
-            : collect();
-
-        return view('productos.create', compact('categorias', 'proveedores', 'usuariosAlertaStock'));
+        return view('productos.create', compact('categorias', 'proveedores'));
     }
 
     /**
@@ -55,7 +49,9 @@ class ProductoController extends Controller
      */
     public function show(string $id)
     {
-        //
+        $producto = Producto::with(['categoria', 'proveedor'])->findOrFail($id);
+
+        return view('productos.show', compact('producto'));
     }
 
     /**
@@ -66,15 +62,7 @@ class ProductoController extends Controller
         $producto = $this->productoService->buscar($id);
         $categorias = Categoria::where('activa', true)->get();
         $proveedores = Proveedores::orderBy('razon_social')->get();
-        $usuariosAlertaStock = auth()->user()?->esAdministrador()
-            ? Usuario::query()->where('activo', true)->orderBy('nombre')->orderBy('apellido')->get(['id', 'nombre', 'apellido', 'correo'])
-            : collect();
-
-        if (auth()->user()?->esAdministrador()) {
-            $producto->load('usuariosDestinatariosAlertaStock');
-        }
-
-        return view('productos.edit', compact('producto', 'categorias', 'proveedores', 'usuariosAlertaStock'));
+        return view('productos.edit', compact('producto', 'categorias', 'proveedores'));
     }
 
     /**
@@ -103,10 +91,6 @@ class ProductoController extends Controller
 
     private function validarProducto(Request $request): array
     {
-        if ($request->exists('usuarios_alerta_stock') && ! $request->user()?->esAdministrador()) {
-            abort(403);
-        }
-
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['nullable', 'string'],
@@ -117,17 +101,7 @@ class ProductoController extends Controller
             'stock_minimo' => ['sometimes', 'numeric', 'min:0'],
             'precio_base' => ['required', 'numeric', 'min:0'],
             'fecha_caducidad' => ['nullable', 'date'],
-            'usuarios_alerta_stock' => ['sometimes', 'array'],
-            'usuarios_alerta_stock.*' => [
-                'integer',
-                'distinct',
-                Rule::exists('usuarios', 'id')->where(fn ($query) => $query->where('activo', true)),
-            ],
         ]);
-
-        if ($request->user()?->esAdministrador()) {
-            $datos['usuarios_alerta_stock'] = $request->input('usuarios_alerta_stock', []);
-        }
 
         return $datos;
     }

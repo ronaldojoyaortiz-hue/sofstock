@@ -18,7 +18,6 @@
         <div class="flex gap-2">
             <x-button variant="secondary" href="{{ route('reports.index') }}">Volver a reportes</x-button>
             <x-button variant="secondary" href="{{ route('reports.download', ['periodo' => 'personalizado', 'fecha_desde' => $reporte->fecha_desde->toDateString(), 'fecha_hasta' => $reporte->fecha_hasta->toDateString()]) }}">Descargar CSV</x-button>
-            @if ($esAdministrador || $usuario->can('editar reportes'))<x-button variant="secondary" href="{{ route('reports.edit', $reporte) }}">Editar</x-button>@endif
             @if ($esAdministrador || $usuario->can('eliminar reportes'))
                 <form method="POST" action="{{ route('reports.destroy', $reporte) }}" onsubmit="return confirm('¿Eliminar este reporte guardado?')">
                     @csrf @method('DELETE')
@@ -31,8 +30,7 @@
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <x-card><p class="text-sm font-medium text-slate-500">Presupuesto inicial</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ $resumen['presupuesto_inicial'] === null ? 'No registrado' : '$' . number_format((float) $resumen['presupuesto_inicial'], 2, ',', '.') }}</p></x-card>
         <x-card><p class="text-sm font-medium text-slate-500">Ingresos por ventas pagadas</p><p class="mt-2 text-2xl font-bold text-emerald-700">{{ $simboloMoneda }}{{ number_format((float) ($resumen['ingresos'] ?? 0), 2, ',', '.') }}</p></x-card>
-        <x-card><p class="text-sm font-medium text-slate-500">Inversiones en productos</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ $simboloMoneda }}{{ number_format((float) ($resumen['inversiones'] ?? 0), 2, ',', '.') }}</p></x-card>
-        <x-card><p class="text-sm font-medium text-slate-500">Otros gastos</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ $simboloMoneda }}{{ number_format((float) ($resumen['otros_gastos'] ?? 0), 2, ',', '.') }}</p></x-card>
+        <x-card><p class="text-sm font-medium text-slate-500">Gastos y compras a proveedores</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ $simboloMoneda }}{{ number_format((float) ($resumen['gastos'] ?? ((float) ($resumen['inversiones'] ?? 0) + (float) ($resumen['otros_gastos'] ?? 0))), 2, ',', '.') }}</p></x-card>
         <x-card><p class="text-sm font-medium text-slate-500">Pérdida por mermas de productos</p><p class="mt-2 text-2xl font-bold text-red-700">{{ $simboloMoneda }}{{ number_format((float) ($resumen['perdida_productos'] ?? 0), 2, ',', '.') }}</p></x-card>
         <x-card><p class="text-sm font-medium text-slate-500">Ganancia o pérdida del período</p><p class="mt-2 text-2xl font-bold {{ ($resumen['resultado'] ?? 0) < 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ $simboloMoneda }}{{ number_format((float) ($resumen['resultado'] ?? 0), 2, ',', '.') }}</p></x-card>
         @if (($resumen['presupuesto_final'] ?? null) !== null)
@@ -55,15 +53,15 @@
         </div>
     </x-card>
 
-    <x-card title="Inversiones y gastos" :padding="false" class="mb-6">
+    <x-card title="Gastos y compras a proveedores" :padding="false" class="mb-6">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100 text-sm">
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Tipo</th><th class="px-5 py-3">Producto</th><th class="px-5 py-3">Proveedor</th><th class="px-5 py-3">Detalle</th><th class="px-5 py-3 text-right">Monto</th></tr></thead>
                 <tbody class="divide-y divide-slate-100 bg-white text-slate-600">
                     @forelse (($datos['movimientos'] ?? []) as $movimiento)
-                        <tr><td class="px-5 py-3">{{ \Illuminate\Support\Carbon::parse($movimiento['fecha'])->format('d/m/Y') }}</td><td class="px-5 py-3">{{ $movimiento['tipo'] === 'inversion_producto' ? 'Inversión' : 'Gasto' }}</td><td class="px-5 py-3">{{ $movimiento['producto'] ?? '—' }}</td><td class="px-5 py-3">{{ $movimiento['proveedor'] ?? '—' }}</td><td class="px-5 py-3">{{ $movimiento['descripcion'] }}</td><td class="px-5 py-3 text-right">{{ $simboloMoneda }}{{ number_format((float) $movimiento['monto'], 2, ',', '.') }}</td></tr>
+                        <tr><td class="px-5 py-3">{{ \Illuminate\Support\Carbon::parse($movimiento['fecha'])->format('d/m/Y') }}</td><td class="px-5 py-3">Gasto</td><td class="px-5 py-3">{{ $movimiento['producto'] ?? '—' }}</td><td class="px-5 py-3">{{ $movimiento['proveedor'] ?? '—' }}</td><td class="px-5 py-3">{{ $movimiento['descripcion'] }}</td><td class="px-5 py-3 text-right">{{ $simboloMoneda }}{{ number_format((float) $movimiento['monto'], 2, ',', '.') }}</td></tr>
                     @empty
-                        <tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No hay inversiones ni gastos registrados en este período.</td></tr>
+                        <tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No hay gastos ni compras a proveedores en este período.</td></tr>
                     @endforelse
                 </tbody>
             </table>

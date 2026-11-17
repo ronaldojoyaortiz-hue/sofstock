@@ -146,7 +146,7 @@
     }
 </style>
 
-<div class="mx-auto max-w-5xl space-y-5">
+<div class="w-full space-y-5">
     <h2 class="text-xl font-semibold text-gray-800">
         {{ $esEdicion ? 'Modificar acta' : 'Crear acta' }}
     </h2>
@@ -161,7 +161,7 @@
         </div>
     @endif
 
-    <form action="{{ $esEdicion ? route('actas.update', $acta) : route('actas.store') }}" method="POST" class="space-y-5">
+    <form action="{{ $esEdicion ? route('actas.update', $acta) : route('actas.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
         @csrf
         @if($esEdicion)
             @method('PUT')
@@ -309,11 +309,26 @@
                 </div>
             </div>
 
+            <div class="no-print rounded-lg border border-gray-200 p-4">
+                <label for="archivos-acta" class="mb-1 block font-semibold">Documentos del acta</label>
+                <input id="archivos-acta" name="archivos[]" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" multiple class="w-full rounded border border-gray-300 p-2">
+                <p class="mt-1 text-sm text-gray-500">Hasta 10 archivos PDF, Word, Excel o imágenes; máximo 10 MB cada uno.</p>
+                @error('archivos') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                @error('archivos.*') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                @if($esEdicion && $acta->archivos)
+                    <ul class="mt-3 space-y-1 text-sm">
+                        @foreach($acta->archivos as $indice => $archivo)
+                            <li><a class="text-blue-700 hover:underline" href="{{ route('actas.archivos.show', [$acta, $indice]) }}" target="_blank" rel="noopener">{{ $archivo['name'] }}</a></li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
             @include('actas._firmantes')
 
             <div class="no-print flex flex-wrap justify-end gap-3 border-t border-gray-400 pt-5">
                 <a href="{{ route('actas.index') }}" class="rounded border border-gray-400 px-5 py-2">
-                    Cancelar
+                    Volver a actas
                 </a>
                 <button type="submit" class="rounded bg-blue-700 px-5 py-2 text-white hover:bg-blue-800">
                     {{ $esEdicion ? 'Actualizar acta' : 'Guardar acta' }}

@@ -25,6 +25,9 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
+            @if(in_array($acta->estado, ['borrador', 'pendiente_aprobacion'], true) && auth()->user()->can('editar actas'))
+                <x-button variant="secondary" href="{{ route('actas.edit', $acta) }}">Editar acta</x-button>
+            @endif
             <a href="{{ route('actas.pdf', $acta) }}"
                class="rounded-lg bg-red-700 px-4 py-2 text-white hover:bg-red-800">
                 Descargar acta en PDF
@@ -126,6 +129,18 @@
         </div>
 
         <hr>
+
+        @if($acta->archivos)
+            <div>
+                <h3 class="mb-2 font-semibold text-gray-800">Documentos adjuntos</h3>
+                <ul class="space-y-1 text-sm">
+                    @foreach($acta->archivos as $indice => $archivo)
+                        <li><a class="text-blue-700 hover:underline" href="{{ route('actas.archivos.show', [$acta, $indice]) }}" target="_blank" rel="noopener">{{ $archivo['name'] }}</a></li>
+                    @endforeach
+                </ul>
+            </div>
+            <hr>
+        @endif
 
         @if(count($acta->productos))
             <div>

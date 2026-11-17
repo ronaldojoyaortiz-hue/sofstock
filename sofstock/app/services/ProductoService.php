@@ -24,15 +24,7 @@ class ProductoService
     public function guardar(array $datos)
     {
         return DB::transaction(function () use ($datos) {
-            $destinatarios = $datos['usuarios_alerta_stock'] ?? null;
-            unset($datos['usuarios_alerta_stock']);
-
             $producto = $this->productoRepository->guardar($datos);
-
-            if ($destinatarios !== null) {
-                $producto->usuariosDestinatariosAlertaStock()->sync($destinatarios);
-            }
-
             $this->notificarStockBajo($producto);
 
             return $producto;
@@ -49,24 +41,10 @@ class ProductoService
         return DB::transaction(function () use ($id, $datos) {
             $productoAnterior = $this->productoRepository->buscar($id);
             $estabaBajoMinimo = $this->estaBajoMinimo($productoAnterior);
-            $destinatarios = $datos['usuarios_alerta_stock'] ?? null;
-            unset($datos['usuarios_alerta_stock']);
-
             $producto = $this->productoRepository->actualizar($id, $datos);
-            $destinatariosNuevos = [];
-
-            if ($destinatarios !== null) {
-                $destinatariosAnteriores = $producto->usuariosDestinatariosAlertaStock()
-                    ->pluck('usuarios.id')
-                    ->all();
-                $producto->usuariosDestinatariosAlertaStock()->sync($destinatarios);
-                $destinatariosNuevos = array_values(array_diff($destinatarios, $destinatariosAnteriores));
-            }
 
             if (! $estabaBajoMinimo) {
                 $this->notificarStockBajo($producto);
-            } elseif ($destinatariosNuevos !== [] && $this->estaBajoMinimo($producto)) {
-                $this->notificarStockBajo($producto, $destinatariosNuevos);
             }
 
             return $producto;
@@ -78,18 +56,22 @@ class ProductoService
         return $this->productoRepository->eliminar($id);
     }
 
-    private function notificarStockBajo(Producto $producto, ?array $soloEstosDestinatarios = null): void
+    private function notificarStockBajo(Producto $producto): void
     {
         if (! $this->estaBajoMinimo($producto)) {
             return;
         }
 
-        $consultaDestinatarios = $producto->usuariosDestinatariosAlertaStock()
-            ->where('usuarios.activo', true);
-        if ($soloEstosDestinatarios !== null) {
-            $consultaDestinatarios->whereIn('usuarios.id', $soloEstosDestinatarios);
-        }
-        $destinatarios = $consultaDestinatarios->pluck('usuarios.id')->all();
+        $usuarios = \App\Models\Usuario::query()
+            ->where('activo', true)
+            ->get(['id']);
+        $destinatarios = $usuarios
+            ->filter(fn ($usuario): bool => $usuario->can('ver alertas_stock')
+                && $usuario->can('acceder alertas_stock')
+                && $usuario->can('acceder notificaciones')
+                && $usuario->can('ver notificaciones'))
+            ->pluck('id')
+            ->all();
 
         if ($destinatarios === []) {
             return;

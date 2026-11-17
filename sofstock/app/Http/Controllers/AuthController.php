@@ -7,6 +7,7 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -26,10 +27,11 @@ class AuthController extends Controller
     /**
      * Mostrar la pantalla de inicio de sesión.
      */
-    public function showLogin()
+    public function showLogin(Request $request)
     {
         return view('auth.login', [
             'setupDisponible' => ! Usuario::exists(),
+            'correoRecordado' => $request->cookie('sofstock_correo_recordado'),
         ]);
     }
 
@@ -38,6 +40,11 @@ class AuthController extends Controller
      */
     public function login(Request $request)
     {
+        $recordarCuenta = $request->boolean('recordarme');
+        if (! $recordarCuenta) {
+            Cookie::queue(Cookie::forget('sofstock_correo_recordado'));
+        }
+
         $credenciales = $request->validate([
             'correo' => ['required', 'email'],
             'contrasena' => ['required', 'string'],
@@ -75,8 +82,22 @@ class AuthController extends Controller
                 ->onlyInput('correo');
         }
 
-        Auth::login($usuario, $request->boolean('recordarme'));
+        Auth::login($usuario, $recordarCuenta);
         $request->session()->regenerate();
+
+        if ($recordarCuenta) {
+            Cookie::queue(cookie(
+                'sofstock_correo_recordado',
+                $usuario->correo,
+                60 * 24 * 365,
+                '/',
+                null,
+                $request->isSecure(),
+                true,
+                false,
+                'lax'
+            ));
+        }
 
         if (! $usuario->pregunta_seguridad || ! $usuario->respuesta_seguridad) {
             return redirect()->route('security-question.setup');

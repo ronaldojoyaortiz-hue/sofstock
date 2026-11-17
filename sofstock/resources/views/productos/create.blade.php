@@ -23,12 +23,12 @@
         }
     </style>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('productos.store') }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('productos.store') }}" method="POST" class="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
             @csrf
 
             @if ($errors->any())
-                <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 md:col-span-2">
                     <p class="font-semibold">No se pudo guardar el producto:</p>
                     <ul class="mt-2 list-inside list-disc">
                         @foreach ($errors->all() as $error)
@@ -44,26 +44,7 @@
             <x-input name="stock_actual" label="Stock" type="number" step="1" min="0" :value="old('stock_actual')" required />
             <x-input name="stock_minimo" label="Stock mínimo para alerta" type="number" step="1" min="0" :value="old('stock_minimo', 0)" />
             <x-input name="fecha_caducidad" label="Fecha de caducidad" type="date" :value="old('fecha_caducidad')" />
-
-            @if (auth()->user()?->esAdministrador())
-                <div>
-                    <label for="usuarios_alerta_stock" class="mb-1.5 block text-sm font-medium text-slate-700">Destinatarios de alerta de stock bajo</label>
-                    <select id="usuarios_alerta_stock" name="usuarios_alerta_stock[]" multiple size="5" class="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500">
-                        @foreach ($usuariosAlertaStock as $usuario)
-                            <option value="{{ $usuario->id }}" @selected(in_array($usuario->id, old('usuarios_alerta_stock', [])))>{{ trim($usuario->nombre.' '.$usuario->apellido) }} ({{ $usuario->correo }})</option>
-                        @endforeach
-                    </select>
-                    <p class="mt-1 text-xs text-slate-500">Puedes seleccionar varios usuarios. Usa Ctrl (Windows) o Cmd (Mac) para elegir más de uno.</p>
-                    @error('usuarios_alerta_stock')
-                        <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                    @error('usuarios_alerta_stock.*')
-                        <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-            @endif
-
-            <div>
+            <div class="min-w-0 md:col-span-2">
                 <label for="descripcion" class="mb-1.5 block text-sm font-medium text-slate-700">Descripción</label>
                 <textarea id="descripcion" name="descripcion" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">{{ old('descripcion') }}</textarea>
             </div>
@@ -91,8 +72,8 @@
                 @enderror
             </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('productos.index') }}">Cancelar</x-button>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end md:col-span-2">
+                <x-button variant="secondary" href="{{ route('productos.index') }}">Volver a productos</x-button>
                 <x-button type="submit">Guardar producto</x-button>
             </div>
         </form>

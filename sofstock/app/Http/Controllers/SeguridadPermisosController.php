@@ -16,7 +16,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class SeguridadPermisosController extends Controller
 {
-    private const HIDDEN_PERMISSIONS = ['gestionar seguridad'];
+    private const HIDDEN_PERMISSIONS = ['gestionar seguridad', 'editar reportes'];
 
     public function index(Request $request): View
     {
@@ -133,6 +133,29 @@ class SeguridadPermisosController extends Controller
 
     public function roles(Request $request): View
     {
+        $permisoEditarReportes = Permission::query()
+            ->where('guard_name', 'web')
+            ->where('name', 'editar reportes')
+            ->first();
+
+        if ($permisoEditarReportes) {
+            $permisoEditarReportes->roles()->detach();
+            $permisoEditarReportes->users()->detach();
+            $permisoEditarReportes->delete();
+        }
+        Permission::findOrCreate('eliminar reportes', 'web');
+
+        foreach ([
+            'productos', 'categorias', 'facturas', 'reportes', 'proveedores',
+            'usuarios', 'inmuebles', 'contratos', 'auditorias', 'actas',
+        ] as $module) {
+            Permission::findOrCreate("consultar {$module}", 'web');
+        }
+        foreach (['acceder alertas_stock', 'ver alertas_stock'] as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
         LegacyRole::query()
             ->whereRaw('LOWER(TRIM(nombre_rol)) != ?', ['secretaria'])
             ->orderBy('id_rol')
@@ -150,7 +173,7 @@ class SeguridadPermisosController extends Controller
         $permissions = $allPermissions
             ->groupBy(fn (Permission $permission) => $this->moduloVisiblePermiso($permission))
             ->map(function ($modulePermissions, string $module): array {
-                $knownActions = ['acceder', 'ver', 'crear', 'editar', 'eliminar'];
+                $knownActions = ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'];
                 $actions = collect($knownActions)->mapWithKeys(function (string $action) use ($module, $modulePermissions): array {
                     $permission = $modulePermissions->first(
                         fn (Permission $candidate): bool => $candidate->name === "{$action} {$module}"
@@ -176,13 +199,17 @@ class SeguridadPermisosController extends Controller
             ->whereRaw('LOWER(TRIM(name)) != ?', ['administrador'])
             ->orderBy('name')
             ->get();
+        $rolesConPermisos = $roles
+            ->filter(fn (Role $role): bool => $role->permissions->isNotEmpty())
+            ->values();
         $selectedRole = $roles->firstWhere('id', (int) $request->query('role_id'))
             ?? $roles->firstWhere('name', 'socios')
             ?? $roles->first();
-        $showMatrix = $request->filled('role_id') || $request->boolean('gestionar');
+        $showRolePicker = $request->boolean('gestionar') && ! $request->filled('role_id');
+        $showMatrix = $request->filled('role_id');
         $canManage = $request->boolean('gestionar');
 
-        return view('seguridad.permisos.roles', compact('permissions', 'permissionLabels', 'roles', 'selectedRole', 'showMatrix', 'canManage'));
+        return view('seguridad.permisos.roles', compact('permissions', 'permissionLabels', 'roles', 'rolesConPermisos', 'selectedRole', 'showMatrix', 'showRolePicker', 'canManage'));
     }
 
     public function updateRole(Request $request, Role $role): RedirectResponse
@@ -211,7 +238,7 @@ class SeguridadPermisosController extends Controller
 
         $role->syncPermissions($permissions);
 
-        return redirect()->route('seguridad.permisos.roles', ['role_id' => $role->id, 'gestionar' => 1])
+        return redirect()->route('seguridad.permisos.roles')
             ->with('success', "Permisos actualizados para {$role->name}.");
     }
 
@@ -229,6 +256,7 @@ class SeguridadPermisosController extends Controller
         $actionLabel = match ($action) {
             'acceder' => 'Ver módulo',
             'ver' => 'Leer datos',
+            'consultar' => 'Consultar',
             'crear' => 'Crear',
             'editar' => 'Modificar',
             'eliminar' => 'Eliminar',
@@ -254,6 +282,7 @@ class SeguridadPermisosController extends Controller
             'detallefacturas' => 'Detalles de factura',
             'categorias' => 'Categorías',
             'notificaciones' => 'Notificaciones',
+            'alertas_stock' => 'Alertas de stock bajo',
             'auditorias' => 'Auditorías',
             'dashboard' => 'Inicio',
             'seguridad' => 'Seguridad',

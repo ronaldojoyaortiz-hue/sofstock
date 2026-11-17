@@ -10,7 +10,7 @@
         || mb_strtolower(trim($usuario->rol?->nombre_rol ?? '')) === 'administrador';
 @endphp
 
-<div x-data="{ generarAbierto: @js(old('periodo') !== null), mermaAbierta: @js($errors->hasAny(['id_producto', 'cantidad', 'fecha', 'motivo'])), periodo: @js(old('periodo', 'mensual')) }">
+<div x-data="{ generarAbierto: @js(old('periodo') !== null), mermaAbierta: @js(old('_formulario') === 'merma'), periodo: @js(old('periodo', 'mensual')) }">
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-slate-800">Reportes</h1>
@@ -44,6 +44,7 @@
                 </div>
                 <form method="POST" action="{{ route('reports.spoilage.store') }}" class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     @csrf
+                    <input type="hidden" name="_formulario" value="merma">
                     <div>
                         <label for="id_producto" class="mb-1 block text-sm font-medium text-slate-700">Producto</label>
                         <select id="id_producto" name="id_producto" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
@@ -99,11 +100,6 @@
                                     <a href="{{ route('reports.show', $reporte) }}" class="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900" title="Ver reporte" aria-label="Ver reporte {{ $reporte->id }}">
                                         <span class="block h-5 w-5">@include('layouts.partials.icons', ['icon' => 'eye'])</span>
                                     </a>
-                                    @if ($esAdministrador || $usuario->can('editar reportes'))
-                                        <a href="{{ route('reports.edit', $reporte) }}" class="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50 hover:text-blue-800" title="Editar reporte" aria-label="Editar reporte {{ $reporte->id }}">
-                                            <span class="block h-5 w-5">@include('layouts.partials.icons', ['icon' => 'pencil'])</span>
-                                        </a>
-                                    @endif
                                     @if ($esAdministrador || $usuario->can('eliminar reportes'))
                                         <form method="POST" action="{{ route('reports.destroy', $reporte) }}" onsubmit="return confirm('¿Eliminar este reporte guardado?')">
                                             @csrf @method('DELETE')

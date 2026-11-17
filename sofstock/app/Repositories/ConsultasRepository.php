@@ -408,7 +408,7 @@ class ConsultasRepository
                     'producto:id,nombre',
                     'proveedor:id_proveedor,razon_social',
                 ])
-                ->where('tipo', $seccion === 'inversiones' ? 'inversion_producto' : 'gasto');
+                ->whereIn('tipo', ['gasto', 'inversion_producto']);
             $this->aplicarRango($consulta, 'fecha', $filtros);
 
             return $consulta->orderByDesc('fecha')->paginate(15)->withQueryString();
@@ -464,13 +464,10 @@ class ConsultasRepository
         $this->aplicarRango($facturas, 'fecha', $filtros);
         $ingresos = (float) $facturas->sum('total');
 
-        $inversiones = EgresoMensual::query()->where('tipo', 'inversion_producto');
-        $this->aplicarRango($inversiones, 'fecha', $filtros);
-        $totalInversiones = (float) $inversiones->sum('monto');
-
-        $gastos = EgresoMensual::query()->where('tipo', 'gasto');
+        $gastos = EgresoMensual::query()->whereIn('tipo', ['gasto', 'inversion_producto']);
         $this->aplicarRango($gastos, 'fecha', $filtros);
         $totalGastos = (float) $gastos->sum('monto');
+        $totalInversiones = 0.0;
 
         $mermas = MermaProducto::query();
         $this->aplicarRango($mermas, 'fecha', $filtros);

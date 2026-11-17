@@ -9,13 +9,13 @@
         <p class="mt-1 text-sm text-slate-500">Actualiza la información de {{ $proveedor->razon_social }}.</p>
     </div>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('proveedores.update', $proveedor->id_proveedor) }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('proveedores.update', $proveedor->id_proveedor) }}" method="POST" class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             @csrf
             @method('PUT')
 
             @if ($errors->any())
-                <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:col-span-2">
                     <p class="font-semibold">No se pudo actualizar el proveedor:</p>
                     <ul class="mt-2 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
                 </div>
@@ -36,8 +36,8 @@
                 </select>
             </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('proveedores.index') }}">Cancelar</x-button>
+            <div class="flex flex-col-reverse gap-3 sm:col-span-2 sm:flex-row sm:justify-end">
+                <x-button variant="secondary" href="{{ route('proveedores.index') }}">Volver a proveedores</x-button>
                 <x-button type="submit">Guardar cambios</x-button>
             </div>
         </form>

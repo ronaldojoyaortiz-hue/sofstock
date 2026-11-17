@@ -5,10 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Inmobiliario;
 use App\Services\InmobiliarioService;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 
 class InmobiliarioController extends Controller
 {
@@ -55,19 +53,9 @@ class InmobiliarioController extends Controller
                 ]),
             ],
             'observaciones' => ['nullable', 'string'],
-            'archivos' => ['nullable', 'array', 'max:10'],
-            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx', 'max:10240'],
         ]);
 
-        unset($datos['archivos']);
         $inmobiliario = $this->service->crear($datos);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $inmobiliario->id_inmueble);
-        if ($archivos !== []) {
-            $inmobiliario->archivos = $archivos;
-        }
-        if ($archivos !== []) {
-            $inmobiliario->save();
-        }
 
         return redirect()
             ->route('inmuebles.index')
@@ -115,15 +103,8 @@ class InmobiliarioController extends Controller
                 ]),
             ],
             'observaciones' => ['nullable', 'string'],
-            'archivos' => ['nullable', 'array', 'max:10'],
-            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx', 'max:10240'],
         ]);
 
-        unset($datos['archivos']);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $inmobiliario->id_inmueble);
-        if ($archivos !== []) {
-            $datos['archivos'] = array_merge($inmobiliario->archivos ?? [], $archivos);
-        }
         $this->service->actualizar($id, $datos);
 
         return redirect()
@@ -155,27 +136,4 @@ class InmobiliarioController extends Controller
         return Storage::disk('local')->response($archivo['path'], $archivo['name'], ['Content-Type' => $mime], $disposition);
     }
 
-    /**
-     * @param array<int, UploadedFile> $archivos
-     * @return array<int, array{path: string, name: string, mime: string}>
-     */
-    private function guardarArchivos(array $archivos, int $inmueble): array
-    {
-        $adjuntos = [];
-
-        foreach ($archivos as $archivo) {
-            $path = $archivo->store("inmuebles/{$inmueble}/archivos", 'local');
-            if ($path === false) {
-                throw new RuntimeException('No se pudo guardar uno de los archivos del inmueble.');
-            }
-
-            $adjuntos[] = [
-                'path' => $path,
-                'name' => $archivo->getClientOriginalName(),
-                'mime' => $archivo->getMimeType(),
-            ];
-        }
-
-        return $adjuntos;
-    }
 }

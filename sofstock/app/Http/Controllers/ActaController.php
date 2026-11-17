@@ -9,7 +9,10 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActaService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class ActaController extends Controller
 {
@@ -65,8 +68,12 @@ class ActaController extends Controller
     public function store(Request $request)
     {
         $data = $this->validarActa($request);
-
-        $this->actaService->registrar($data);
+        $acta = $this->actaService->registrar($data);
+        $archivos = $this->guardarArchivos($request->file('archivos', []), $acta->id);
+        if ($archivos !== []) {
+            $acta->archivos = $archivos;
+            $acta->save();
+        }
 
         return redirect()
             ->route('actas.index')
@@ -85,6 +92,19 @@ class ActaController extends Controller
         $acta = $this->actaService->consultar($acta->id);
 
         return view('actas.pdf', compact('acta'));
+    }
+
+    public function archivo(Acta $acta, int $indice)
+    {
+        $archivo = $acta->archivos[$indice] ?? null;
+        abort_unless(is_array($archivo) && isset($archivo['path'], $archivo['name']), 404);
+
+        $mime = $archivo['mime'] ?? 'application/octet-stream';
+        $disposition = str_starts_with($mime, 'image/') || $mime === 'application/pdf'
+            ? 'inline'
+            : 'attachment';
+
+        return Storage::disk('local')->response($archivo['path'], $archivo['name'], ['Content-Type' => $mime], $disposition);
     }
 
     public function actualizarEstado(Request $request, Acta $acta)
@@ -149,6 +169,11 @@ class ActaController extends Controller
         $data = $this->validarActa($request, $acta);
 
         $this->actaService->actualizar($acta, $data);
+        $archivos = $this->guardarArchivos($request->file('archivos', []), $acta->id);
+        if ($archivos !== []) {
+            $acta->archivos = array_merge($acta->archivos ?? [], $archivos);
+            $acta->save();
+        }
 
         return redirect()
             ->route('actas.index')
@@ -201,6 +226,8 @@ class ActaController extends Controller
             'objetivo' => ['nullable', 'string'],
             'desarrollo' => ['nullable', 'string'],
             'conclusiones' => ['nullable', 'string'],
+            'archivos' => ['nullable', 'array', 'max:10'],
+            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:10240'],
             'estado' => [
                 'required',
                 Rule::in([
@@ -248,7 +275,33 @@ class ActaController extends Controller
             ],
         ]);
 
+        unset($data['archivos']);
+
         return $data;
+    }
+
+    /**
+     * @param array<int, UploadedFile> $archivos
+     * @return array<int, array{path: string, name: string, mime: string}>
+     */
+    private function guardarArchivos(array $archivos, int $acta): array
+    {
+        $adjuntos = [];
+
+        foreach ($archivos as $archivo) {
+            $path = $archivo->store("actas/{$acta}/archivos", 'local');
+            if ($path === false) {
+                throw new RuntimeException('No se pudo guardar uno de los archivos del acta.');
+            }
+
+            $adjuntos[] = [
+                'path' => $path,
+                'name' => $archivo->getClientOriginalName(),
+                'mime' => $archivo->getMimeType(),
+            ];
+        }
+
+        return $adjuntos;
     }
 
     private function usuariosFirmantes()
