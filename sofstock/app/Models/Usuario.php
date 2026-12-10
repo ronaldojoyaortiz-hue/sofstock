@@ -19,12 +19,13 @@ class Usuario extends Authenticatable
         'CE',
         'TI',
         'PAS',
-        'NIT',
     ];
 
     public const GENEROS = [
         'Masculino',
         'Femenino',
+        'no binario',
+        'Prefiero no decirlo',
         'Otro',
     ];
 
@@ -77,6 +78,34 @@ class Usuario extends Authenticatable
         return $this->contrasena;
     }
 
+    public static function normalizarCorreo(?string $correo): ?string
+    {
+        if ($correo === null) {
+            return null;
+        }
+
+        $correo = trim($correo);
+        $separador = strrpos($correo, '@');
+
+        if ($separador === false) {
+            return $correo;
+        }
+
+        $usuario = substr($correo, 0, $separador);
+        $dominio = substr($correo, $separador + 1);
+
+        if (mb_strtolower($dominio) === 'gmail.com') {
+            return mb_strtolower($usuario) . '@gmail.com';
+        }
+
+        return $correo;
+    }
+
+    public function setCorreoAttribute(?string $correo): void
+    {
+        $this->attributes['correo'] = self::normalizarCorreo($correo);
+    }
+
     public function getEmailForPasswordReset(): string
     {
         return $this->correo;
@@ -90,9 +119,9 @@ class Usuario extends Authenticatable
     public function scopeAdministradores(Builder $query): Builder
     {
         return $query->where(function (Builder $query): void {
-            $query->whereHas('rol', fn (Builder $role) => $role
+            $query->whereHas('rol', fn(Builder $role) => $role
                 ->whereRaw('LOWER(TRIM(nombre_rol)) = ?', ['administrador']))
-                ->orWhereHas('roles', fn (Builder $role) => $role
+                ->orWhereHas('roles', fn(Builder $role) => $role
                     ->where('guard_name', 'web')
                     ->whereRaw('LOWER(TRIM(name)) = ?', ['administrador']));
         });
@@ -114,6 +143,11 @@ class Usuario extends Authenticatable
         return $this->hasMany(Auditoria::class, 'id_usuario', 'id');
     }
 
+    public function contratosArrendamiento(): HasMany
+    {
+        return $this->hasMany(Contrato::class, 'id_arrendatario', 'id');
+    }
+
     public function notificacionesEnviadas(): HasMany
     {
         return $this->hasMany(Notificacion::class, 'usuario_emisor_id', 'id');
@@ -128,6 +162,6 @@ class Usuario extends Authenticatable
             'id_notificacion',
             'id',
             'id'
-        )->withPivot('leida_at')->withTimestamps();
+        )->withPivot('leida_at', 'oculta_at')->withTimestamps();
     }
 }

@@ -29,6 +29,10 @@ class InitialAdminController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
+
         return Cache::lock('sofstock:initial-admin-setup', 30)->block(10, function () use ($request): RedirectResponse {
             if (Usuario::exists()) {
                 return redirect()

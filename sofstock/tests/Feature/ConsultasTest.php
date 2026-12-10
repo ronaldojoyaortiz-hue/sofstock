@@ -269,6 +269,7 @@ class ConsultasTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('consultas.productos.index', ['q' => 'Tornillo']))
             ->assertOk()
+            ->assertSee('Volver a consultas')
             ->assertSee('Tornillo galvanizado')
             ->assertSee('Suministros del Norte')
             ->assertDontSee('Taladro eléctrico');
@@ -276,6 +277,7 @@ class ConsultasTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('consultas.productos.detalle', $producto->id))
             ->assertOk()
+            ->assertSee('Volver al listado')
             ->assertSee('Tornillo de acero para madera')
             ->assertSee('Ferretería')
             ->assertSee('Suministros del Norte')
@@ -297,6 +299,7 @@ class ConsultasTest extends TestCase
         $this->actingAs($administrador)
             ->get(route('consultas.usuarios.detalle', $consultado->id))
             ->assertOk()
+            ->assertSee('Volver al listado')
             ->assertSee('andres@example.test')
             ->assertDontSee('SECRETO_CONTRASENA_DE_PRUEBA')
             ->assertDontSee('SECRETO_CIFRADO_DE_PRUEBA')
@@ -388,6 +391,7 @@ class ConsultasTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('consultas.productos.index'))
             ->assertOk()
+            ->assertSee('Volver a consultas')
             ->assertSee('Selecciona un criterio')
             ->assertDontSee('Taladro de prueba');
 

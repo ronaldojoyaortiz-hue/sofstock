@@ -46,14 +46,14 @@ class ConsultasController extends Controller
         $opciones = $this->consultas->opcionesFiltros($tipoConsulta);
         $reportesDisponibles = $tipoConsulta !== 'reportes'
             || $this->consultas->reporteDisponible();
-        $registros = $reportesDisponibles
+        $registros = $reportesDisponibles && $filtros !== []
             ? $this->consultas->listar(
                 $tipoConsulta,
                 $filtros,
                 (int) $request->user()->getAuthIdentifier()
             )
             : null;
-        $resumen = $tipoConsulta === 'reportes' && $reportesDisponibles
+        $resumen = $tipoConsulta === 'reportes' && $reportesDisponibles && $filtros !== []
             ? $this->consultas->resumenReportes($filtros)
             : [];
         $filas = $registros

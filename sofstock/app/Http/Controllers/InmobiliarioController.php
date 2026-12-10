@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Inmobiliario;
 use App\Services\InmobiliarioService;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 
 class InmobiliarioController extends Controller
 {
@@ -19,11 +19,46 @@ class InmobiliarioController extends Controller
         $this->service = $service;
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $inmobiliarios = $this->service->listar();
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'buscar_por' => ['nullable', 'string', 'max:50'],
+            'tipo' => ['nullable', 'string', 'max:50'],
+            'estado' => ['nullable', Rule::in(['Disponible', 'Ocupado', 'Mantenimiento', 'Inactivo'])],
+        ]);
+        $consulta = $this->service->consultaListado($filtros);
 
-        return view('inmobiliarios.index', compact('inmobiliarios'));
+        if ($request->has('draw')) {
+            return DataTableResponse::make($consulta, $request,
+                ['codigo', 'tipo_inmueble', 'direccion', 'ciudad', 'estado'],
+                ['codigo', 'tipo_inmueble', 'direccion', 'ciudad', 'estado'],
+                function (Inmobiliario $inmueble): array {
+                    $user = auth()->user();
+                    $actions = '<div class="flex justify-end gap-2">';
+                    if ($user?->can('ver inmuebles')) {
+                        $actions .= DataTableActions::link(route('inmuebles.show', $inmueble->id_inmueble), 'eye', 'Ver inmueble');
+                    }
+                    if ($user?->can('editar inmuebles')) {
+                        $actions .= DataTableActions::link(route('inmuebles.edit', $inmueble->id_inmueble), 'pencil', 'Editar inmueble');
+                    }
+                    if ($user?->can('eliminar inmuebles')) {
+                        $actions .= DataTableActions::delete(route('inmuebles.destroy', $inmueble->id_inmueble), 'Eliminar inmueble', '¿Deseas eliminar este inmueble?');
+                    }
+                    return [e($inmueble->codigo), e($inmueble->tipo_inmueble), e($inmueble->direccion), e($inmueble->ciudad), e($inmueble->estado), $actions.'</div>'];
+                }
+            );
+        }
+
+        $inmobiliarios = $consulta->paginate(10)->withQueryString();
+        $tiposInmueble = Inmobiliario::query()
+            ->whereNotNull('tipo_inmueble')
+            ->distinct()
+            ->orderBy('tipo_inmueble')
+            ->pluck('tipo_inmueble');
+        $hayFiltros = collect($filtros)->except('buscar_por')->contains(fn ($valor): bool => filled($valor));
+
+        return view('inmobiliarios.index', compact('inmobiliarios', 'tiposInmueble', 'filtros', 'hayFiltros'));
     }
 
     public function create()
@@ -55,19 +90,9 @@ class InmobiliarioController extends Controller
                 ]),
             ],
             'observaciones' => ['nullable', 'string'],
-            'archivos' => ['nullable', 'array', 'max:10'],
-            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx', 'max:10240'],
         ]);
 
-        unset($datos['archivos']);
         $inmobiliario = $this->service->crear($datos);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $inmobiliario->id_inmueble);
-        if ($archivos !== []) {
-            $inmobiliario->archivos = $archivos;
-        }
-        if ($archivos !== []) {
-            $inmobiliario->save();
-        }
 
         return redirect()
             ->route('inmuebles.index')
@@ -77,6 +102,10 @@ class InmobiliarioController extends Controller
     public function show(int $id)
     {
         $inmobiliario = $this->service->obtener($id);
+        $inmobiliario->load([
+            'espacios' => fn ($query) => $query->orderBy('nombre'),
+            'contratos' => fn ($query) => $query->orderByDesc('fecha_inicio'),
+        ]);
 
         return view('inmobiliarios.show', compact('inmobiliario'));
     }
@@ -115,15 +144,8 @@ class InmobiliarioController extends Controller
                 ]),
             ],
             'observaciones' => ['nullable', 'string'],
-            'archivos' => ['nullable', 'array', 'max:10'],
-            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx', 'max:10240'],
         ]);
 
-        unset($datos['archivos']);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $inmobiliario->id_inmueble);
-        if ($archivos !== []) {
-            $datos['archivos'] = array_merge($inmobiliario->archivos ?? [], $archivos);
-        }
         $this->service->actualizar($id, $datos);
 
         return redirect()
@@ -155,27 +177,4 @@ class InmobiliarioController extends Controller
         return Storage::disk('local')->response($archivo['path'], $archivo['name'], ['Content-Type' => $mime], $disposition);
     }
 
-    /**
-     * @param array<int, UploadedFile> $archivos
-     * @return array<int, array{path: string, name: string, mime: string}>
-     */
-    private function guardarArchivos(array $archivos, int $inmueble): array
-    {
-        $adjuntos = [];
-
-        foreach ($archivos as $archivo) {
-            $path = $archivo->store("inmuebles/{$inmueble}/archivos", 'local');
-            if ($path === false) {
-                throw new RuntimeException('No se pudo guardar uno de los archivos del inmueble.');
-            }
-
-            $adjuntos[] = [
-                'path' => $path,
-                'name' => $archivo->getClientOriginalName(),
-                'mime' => $archivo->getMimeType(),
-            ];
-        }
-
-        return $adjuntos;
-    }
 }

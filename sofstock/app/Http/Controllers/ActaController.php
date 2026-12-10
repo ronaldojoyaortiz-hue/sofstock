@@ -8,6 +8,8 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActaService;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -25,11 +27,48 @@ class ActaController extends Controller
         protected ActaService $actaService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $actas = $this->actaService->listar();
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'buscar_por' => ['nullable', 'string', 'max:50'],
+            'tipo' => ['nullable', Rule::in(self::TIPOS_ACTA)],
+            'estado' => ['nullable', Rule::in([
+                'borrador',
+                'pendiente_aprobacion',
+                'aprobada',
+                'firmada',
+                'anulada',
+            ])],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
+        $consulta = $this->actaService->consulta($filtros);
 
-        return view('actas.index', compact('actas'));
+        if ($request->has('draw')) {
+            return DataTableResponse::make($consulta, $request,
+                ['codigo', 'titulo', 'tipo_acta', 'estado'],
+                ['codigo', 'tipo_acta', 'fecha', 'estado'],
+                function (Acta $acta): array {
+                    $user = auth()->user();
+                    $actions = '<div class="flex items-center justify-center gap-3">';
+                    if ($user?->can('ver actas')) {
+                        $actions .= DataTableActions::link(route('actas.show', $acta->id), 'eye', 'Ver acta');
+                    }
+                    if ($user?->can('eliminar actas')) {
+                        $actions .= DataTableActions::delete(route('actas.destroy', $acta->id), 'Eliminar acta', '¿Deseas eliminar esta acta?');
+                    }
+                    $types = ['entrega' => 'Acta de entrega', 'recibo' => 'Acta de recibo', 'junta_directiva' => 'Junta directiva', 'asamblea' => 'Asamblea', 'inventario' => 'Acta de inventario', 'devolucion' => 'Acta de devolución'];
+                    return [e($acta->codigo), e($types[$acta->tipo_acta] ?? $acta->tipo_acta), $acta->fecha?->format('d/m/Y') ?? '', e(ucfirst(str_replace('_', ' ', $acta->estado))), $actions.'</div>'];
+                }
+            );
+        }
+
+        $actas = $consulta->paginate(10)->withQueryString();
+        $tiposActa = self::TIPOS_ACTA;
+        $hayFiltros = collect($filtros)->except('buscar_por')->contains(fn ($valor): bool => filled($valor));
+
+        return view('actas.index', compact('actas', 'tiposActa', 'filtros', 'hayFiltros'));
     }
 
     public function create()
@@ -65,8 +104,7 @@ class ActaController extends Controller
     public function store(Request $request)
     {
         $data = $this->validarActa($request);
-
-        $this->actaService->registrar($data);
+        $acta = $this->actaService->registrar($data);
 
         return redirect()
             ->route('actas.index')
@@ -112,6 +150,7 @@ class ActaController extends Controller
     public function edit(Acta $acta)
     {
         $usuariosFirmantes = $this->usuariosFirmantes();
+        $acta->load('inmuebles');
 
         $rolesFirmantes = Rol::query()
             ->orderBy('nombre_rol')
@@ -141,6 +180,15 @@ class ActaController extends Controller
                 ]),
             'usuariosFirmantes' => $usuariosFirmantes,
             'rolesFirmantes' => $rolesFirmantes,
+            'rolesFirmantesIniciales' => old(
+                'roles_firmantes',
+                collect($acta->firmantesParaMostrar())
+                    ->pluck('rol_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all()
+            ),
         ]);
     }
 
@@ -216,6 +264,13 @@ class ActaController extends Controller
                 'required_if:tipo_acta,devolucion',
                 'exists:inmuebles,id_inmueble'
             ],
+            'inmuebles' => ['nullable', 'array'],
+            'inmuebles.*' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:inmuebles,id_inmueble',
+            ],
             'productos' => [
                 'exclude_unless:tipo_acta,entrega,inventario',
                 $tipoActa === 'inventario' ? 'required' : 'nullable',
@@ -237,7 +292,7 @@ class ActaController extends Controller
                     }
                 }),
             ],
-            'productos.*.cantidad' => ['required', 'numeric', 'gt:0'],
+            'productos.*.cantidad' => ['required', 'integer', 'min:1'],
             'productos.*.observaciones' => ['nullable', 'string', 'max:500'],
             'roles_firmantes' => ['nullable', 'array'],
             'roles_firmantes.*' => [

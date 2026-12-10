@@ -1,16 +1,23 @@
 @extends('layouts.app')
 
-@section('title', 'Permisos por rol')
-@section('page-title', 'Permisos por rol')
+@php
+    $tituloPermisos = $showRolePicker
+        ? 'Gestionar permisos'
+        : ($showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol');
+@endphp
+@section('title', $tituloPermisos)
+@section('page-title', $tituloPermisos)
 
 @section('content')
     <div class="mb-6 flex items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Permisos por rol</h1>
+            <h1 class="text-2xl font-bold text-slate-800">{{ $tituloPermisos }}</h1>
             <p class="mt-1 text-sm text-slate-500">Define qué acciones puede realizar cada rol en cada módulo.</p>
         </div>
-        @if ($showMatrix && $canManage)
-            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles') }}">Volver a roles</x-button>
+        @if ($showRolePicker)
+            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles') }}">Volver</x-button>
+        @elseif ($showMatrix && $canManage)
+            <x-button variant="secondary" href="{{ route('seguridad.permisos.roles', ['gestionar' => 1]) }}">Volver</x-button>
         @else
             <x-button href="{{ route('seguridad.permisos.roles', ['gestionar' => 1]) }}">Gestionar permisos</x-button>
         @endif
@@ -28,11 +35,29 @@
         </div>
     @endif
 
-    @unless ($showMatrix && $canManage)
+    @if ($showRolePicker)
+        <x-card class="mb-6">
+            <form action="{{ route('seguridad.permisos.roles') }}" method="GET" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="gestionar" value="1">
+                <div class="min-w-56 flex-1">
+                    <label for="permission-role-picker" class="mb-1.5 block text-sm font-medium text-slate-700">Escoge un rol</label>
+                    <select id="permission-role-picker" name="role_id" required class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">
+                        <option value="">Selecciona un rol</option>
+                        @foreach ($roles as $role)
+                            <option value="{{ $role->id }}">{{ ucfirst($role->name) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <x-button type="submit">Continuar</x-button>
+            </form>
+        </x-card>
+    @endif
+
+    @unless ($showRolePicker || ($showMatrix && $canManage))
     <x-card>
-        @if ($roles->isEmpty())
+        @if ($rolesConPermisos->isEmpty())
             <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                No hay roles registrados.
+                No hay roles con permisos asignados.
             </div>
         @else
             <div class="overflow-x-auto">
@@ -46,7 +71,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 bg-white">
-                        @foreach ($roles as $role)
+                        @foreach ($rolesConPermisos as $role)
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-4 font-mono text-sm text-slate-600">{{ $role->id }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-medium capitalize text-slate-800">{{ $role->name }}</td>
@@ -113,7 +138,11 @@
                     <h2 class="text-lg font-semibold capitalize text-slate-800">Permisos de {{ $selectedRole->name }}</h2>
                     <p class="mt-1 text-sm text-slate-500">
                         @if ($canManage)
-                            Marca cada permiso por separado. “Ver módulo” permite entrar; “Leer datos” permite consultar la información.
+                            @if ($selectedRole->permissions->isNotEmpty())
+                                Este rol ya tiene permisos asignados. Puedes revisarlos o modificarlos.
+                            @else
+                                Este rol todavía no tiene permisos asignados. Selecciona los que necesita.
+                            @endif
                         @else
                             Aquí puedes consultar los permisos asignados a cada módulo.
                         @endif
@@ -128,7 +157,32 @@
                     @method('PUT')
 
                     <div class="space-y-5 p-5 sm:p-6">
-                        @forelse ($permissions as $module => $modulePermissions)
+                        @if ($permissions->isEmpty())
+                            <p class="text-sm text-slate-500">No hay permisos registrados para asignar.</p>
+                        @else
+                            @php
+                                $grupoPermisosAnterior = null;
+                            @endphp
+                            @foreach ($permissions as $module => $modulePermissions)
+                            @if ($grupoPermisosAnterior !== $modulePermissions['grupo'])
+                                @if ($modulePermissions['grupo'] === 'Tienda nueva')
+                                <div class="rounded-xl border border-primary-200 bg-primary-50 px-5 py-4">
+                                    <h3 class="text-base font-bold text-primary-900">{{ $modulePermissions['grupo'] }}</h3>
+                                    <h4 class="mt-2 text-sm font-semibold text-primary-900">Inventario</h4>
+                                    <label class="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-primary-200 bg-white px-3 py-3 text-sm text-slate-700">
+                                        <input type="checkbox" name="permissions[]" value="{{ $permisoTiendaNueva->id }}"
+                                            @checked($selectedRole->permissions->contains('id', $permisoTiendaNueva->id))
+                                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                                            aria-label="Permiso Tienda nueva">
+                                        <span><strong>Tienda nueva</strong><span class="mt-0.5 block text-xs text-slate-500">Permite ver los listados de productos, categorías, proveedores y caducidad. No habilita otras acciones.</span></span>
+                                    </label>
+                                    <p class="mt-1 text-sm text-primary-800">Listados de productos, categorías, proveedores y caducidad.</p>
+                                </div>
+                                @endif
+                                @php
+                                    $grupoPermisosAnterior = $modulePermissions['grupo'];
+                                @endphp
+                            @endif
                             @php
                                 $availableActions = collect($modulePermissions['actions'])
                                     ->filter(fn ($permission) => $permission !== null);
@@ -144,7 +198,7 @@
                                                 <th class="px-4 py-3">Permiso</th>
                                                 @foreach ($availableActions as $action => $permission)
                                                     <th class="px-4 py-3 text-center">
-                                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
+                                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'consultar' => 'Consultar', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
                                                     </th>
                                                 @endforeach
                                             </tr>
@@ -184,9 +238,8 @@
                                     </div>
                                 @endif
                             </section>
-                        @empty
-                            <p class="text-sm text-slate-500">No hay permisos registrados para asignar.</p>
-                        @endforelse
+                            @endforeach
+                        @endif
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 px-5 py-4">
@@ -195,7 +248,25 @@
                 </form>
             @else
                 <div class="space-y-5 p-5 sm:p-6">
+                    @php
+                        $grupoPermisosAnterior = null;
+                    @endphp
                     @forelse ($permissions as $modulePermissions)
+                        @if ($grupoPermisosAnterior !== $modulePermissions['grupo'])
+                            @if ($modulePermissions['grupo'] === 'Tienda nueva')
+                            <div class="rounded-xl border border-primary-200 bg-primary-50 px-5 py-4">
+                                <h3 class="text-base font-bold text-primary-900">{{ $modulePermissions['grupo'] }}</h3>
+                                <h4 class="mt-2 text-sm font-semibold text-primary-900">Inventario</h4>
+                                <p class="mt-3 text-sm {{ $selectedRole->permissions->contains('id', $permisoTiendaNueva->id) ? 'text-emerald-700' : 'text-slate-500' }}">
+                                    Tienda nueva: {{ $selectedRole->permissions->contains('id', $permisoTiendaNueva->id) ? 'habilitado' : 'deshabilitado' }}
+                                </p>
+                                <p class="mt-1 text-sm text-primary-800">Listados de productos, categorías, proveedores y caducidad.</p>
+                            </div>
+                            @endif
+                            @php
+                                $grupoPermisosAnterior = $modulePermissions['grupo'];
+                            @endphp
+                        @endif
                         @php
                             $assignedActions = collect($modulePermissions['actions'])
                                 ->filter(fn ($permission) => $permission && $selectedRole->permissions->contains('id', $permission->id));
@@ -209,7 +280,7 @@
                             <div class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
                                 @forelse ($assignedActions as $action => $permission)
                                     <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
+                                        {{ ['acceder' => 'Ver módulo', 'ver' => 'Leer datos', 'consultar' => 'Consultar', 'crear' => 'Crear', 'editar' => 'Modificar', 'eliminar' => 'Eliminar'][$action] }}
                                     </div>
                                 @empty
                                     @if ($assignedOther->isEmpty())

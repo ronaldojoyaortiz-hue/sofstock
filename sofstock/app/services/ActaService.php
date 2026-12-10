@@ -6,6 +6,7 @@ use App\Models\Acta;
 use App\Models\Producto;
 use App\Models\Usuario;
 use App\Repositories\ActaRepository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,14 @@ class ActaService
         protected ActaRepository $actaRepository
     ) {}
 
-    public function listar(): LengthAwarePaginator
+    public function listar(array $filtros = []): LengthAwarePaginator
     {
-        return $this->actaRepository->paginate();
+        return $this->actaRepository->paginate(10, $filtros);
+    }
+
+    public function consulta(array $filtros = []): Builder
+    {
+        return $this->actaRepository->query($filtros);
     }
 
     public function consultar(int $id): Acta
@@ -45,7 +51,18 @@ class ActaService
             $data['rol_nombre'] = $rol?->nombre_rol;
             $data = array_merge($data, $firmantes);
 
-            return $this->actaRepository->create($data);
+            $inmuebles = collect($data['inmuebles'] ?? [])
+                ->map(fn ($id): int => (int) $id)
+                ->filter()
+                ->unique()
+                ->values();
+            $data['inmueble_id'] = $inmuebles->first();
+            unset($data['inmuebles']);
+
+            $acta = $this->actaRepository->create($data);
+            $acta->inmuebles()->sync($inmuebles->all());
+
+            return $acta;
         });
     }
 
@@ -58,7 +75,10 @@ class ActaService
             unset($data['firmantes']);
             $data = array_merge($data, $firmantes);
 
-            return $this->actaRepository->update($acta, $data);
+            $this->sincronizarInmuebles($acta, $data);
+            $resultado = $this->actaRepository->update($acta, $data);
+
+            return $resultado;
         });
     }
 
@@ -84,6 +104,25 @@ class ActaService
         return $this->actaRepository->delete($acta);
     }
 
+    private function sincronizarInmuebles(Acta $acta, array &$data): void
+    {
+        $inmuebles = collect($data['inmuebles'] ?? [])
+            ->map(fn ($id): int => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($inmuebles->isEmpty() && ! empty($data['inmueble_id'])) {
+            $inmuebles = collect([(int) $data['inmueble_id']]);
+        }
+
+        $inmueblePrincipal = $inmuebles->first();
+        $data['inmueble_id'] = $inmueblePrincipal ?: null;
+        unset($data['inmuebles']);
+
+        $acta->inmuebles()->sync($inmuebles->all());
+    }
+
     private function productos(array $data): array
     {
         $lineas = collect($data['productos'] ?? []);
@@ -101,7 +140,7 @@ class ActaService
             ->map(fn (array $linea): array => [
                 'producto_id' => (int) $linea['producto_id'],
                 'nombre' => $productos->get($linea['producto_id'])?->nombre,
-                'cantidad' => (float) $linea['cantidad'],
+                'cantidad' => (int) $linea['cantidad'],
                 'observaciones' => $linea['observaciones'] ?? null,
             ])
             ->all();
@@ -109,7 +148,9 @@ class ActaService
 
     private function prepararFirmantes(array $data, ?Acta $acta = null): array
     {
-        if (! array_key_exists('firmantes', $data) && $acta) {
+        if (! array_key_exists('firmantes', $data)
+            && ! array_key_exists('roles_firmantes', $data)
+            && $acta) {
             $firmantes = $acta->firmantesParaMostrar();
             $datos = ['firmantes' => $firmantes];
             foreach ([1, 2] as $numero) {

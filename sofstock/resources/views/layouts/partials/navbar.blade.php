@@ -1,41 +1,31 @@
-<header class="sticky top-0 z-20 bg-white border-b border-slate-200">
-    <div class="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+<header class="fixed inset-x-0 top-0 z-[99999] border-b border-slate-700 bg-slate-800 text-white shadow-sm">
+    <div class="flex min-h-16 flex-nowrap items-center justify-between gap-2 px-3 sm:gap-4">
 
-        <div class="flex items-center gap-4 min-w-0">
-            {{-- Botón menú móvil --}}
+        <div class="-ml-3 flex h-16 w-[266px] shrink-0 items-center gap-2 bg-slate-900 px-3">
             <button
-                @click="sidebarOpen = !sidebarOpen"
+                @click="window.matchMedia('(min-width: 1024px)').matches ? toggleSidebar() : sidebarOpen = !sidebarOpen"
                 type="button"
-                class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                :aria-label="sidebarOpen ? 'Cerrar menú lateral' : 'Abrir menú lateral'"
-                :aria-expanded="sidebarOpen.toString()"
+                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                :aria-label="window.matchMedia('(min-width: 1024px)').matches ? (sidebarVisible ? 'Ocultar menú lateral' : 'Mostrar menú lateral') : (sidebarOpen ? 'Cerrar menú lateral' : 'Abrir menú lateral')"
+                :aria-expanded="(window.matchMedia('(min-width: 1024px)').matches ? sidebarVisible : sidebarOpen).toString()"
                 title="Mostrar u ocultar menú"
             >
-                <span class="w-6 h-6 block">@include('layouts.partials.icons', ['icon' => 'menu'])</span>
+                <span class="block h-6 w-6" aria-hidden="true">@include('layouts.partials.icons', ['icon' => 'menu'])</span>
             </button>
-
-            <button
-                @click="toggleSidebar()"
-                type="button"
-                class="hidden lg:inline-flex p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                :aria-label="sidebarVisible ? 'Ocultar menú lateral' : 'Mostrar menú lateral'"
-                :aria-expanded="sidebarVisible.toString()"
-                title="Mostrar u ocultar menú"
-            >
-                <span class="w-6 h-6 block">@include('layouts.partials.icons', ['icon' => 'menu'])</span>
-            </button>
-
-            <h1 class="text-lg sm:text-xl font-semibold text-slate-800 truncate">
-                @yield('page-title', 'Inicio')
-            </h1>
+            <img src="{{ asset('images/sofstock-logo.png') }}" alt="Logo de SofStock" class="h-10 w-10 shrink-0 rounded-full object-cover">
+            <span class="shrink-0 text-sm font-semibold tracking-tight text-white sm:text-base">{{ $nombreSistema ?? config('app.name', 'SofStock') }}</span>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-4">
+        <h1 class="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-white sm:text-xl sm:leading-tight">
+            @yield('page-title', 'Inicio')
+        </h1>
+
+        <div class="flex shrink-0 items-center gap-1 sm:gap-3">
 
             <button
                 type="button"
                 onclick="setSofstockTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')"
-                class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                class="rounded-lg p-2 text-slate-300 hover:bg-slate-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                 aria-label="Cambiar modo claro u oscuro"
                 title="Cambiar modo claro u oscuro"
             >
@@ -54,7 +44,7 @@
                     name="q"
                     value="{{ request()->routeIs('search.index') ? request('q') : '' }}"
                     placeholder="Buscar..."
-                    class="w-20 sm:w-36 lg:w-56 pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition"
+                    class="w-20 sm:w-36 lg:w-56 pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 text-sm rounded-lg border border-slate-600 bg-slate-900 text-white placeholder-slate-400 focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition"
                 >
                 <button type="submit" class="ml-1 sm:ml-2 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2" aria-label="Buscar" title="Buscar">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
@@ -88,8 +78,17 @@
                     x-transition
                     class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-slate-100 overflow-hidden"
                 >
-                    <div class="px-4 py-3 border-b border-slate-100 font-semibold text-sm text-slate-700">
-                        Notificaciones
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                        <span class="font-semibold text-sm text-slate-700">Notificaciones</span>
+                        @if ($noLeidas > 0)
+                            <form method="POST" action="{{ route('notificaciones.leidas-todas') }}">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="text-xs font-semibold text-primary-700 hover:text-primary-900 focus:outline-none focus:underline">
+                                    Marcar todo como leído
+                                </button>
+                            </form>
+                        @endif
                     </div>
 
                     @php
@@ -134,7 +133,7 @@
                                             <span class="text-xs text-slate-400">Leída</span>
                                         @endif
                                         @if ($puedeEliminarNotificaciones)
-                                            <form method="POST" action="{{ route('notificaciones.destroy', $notification) }}" onsubmit="return confirm('¿Eliminar esta notificación para todos sus destinatarios?')">
+                                            <form method="POST" action="{{ route('notificaciones.destroy', $notification) }}" onsubmit="return confirm('¿Eliminar esta notificación solo de tu cuenta?')">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-800">Eliminar</button>

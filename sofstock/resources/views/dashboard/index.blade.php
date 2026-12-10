@@ -14,6 +14,13 @@
     </p>
 </div>
 
+    <section class="mb-6 rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
+        <h2 class="text-xl font-semibold text-slate-800">
+            ¡Hola, {{ auth()->user()?->nombre ?? 'usuario' }}!
+        </h2>
+        <p class="mt-1 text-sm text-slate-500">Bienvenido de nuevo a SofStock.</p>
+    </section>
+
     {{-- Tarjetas estadísticas --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
         <x-stat-card

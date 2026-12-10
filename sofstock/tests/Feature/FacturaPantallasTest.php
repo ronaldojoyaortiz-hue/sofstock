@@ -96,10 +96,65 @@ class FacturaPantallasTest extends TestCase
 
         $this->get(route('facturas.show', 1))
             ->assertOk()
-            ->assertViewIs('detallefacturas.show')
-            ->assertSee('Factura #FAC-20261006-4198');
+            ->assertViewIs('detallefacturas.pdf-view')
+            ->assertSee('Volver')
+            ->assertSee('Descargar')
+            ->assertSee('Imprimir')
+            ->assertSee(route('facturas.pdf', 1), false);
     }
 
+    public function test_factura_se_genera_como_pdf(): void
+    {
+        \DB::table('facturas')->insert([
+            'id_factura' => 1,
+            'numero' => 'FAC-20261006-4198',
+            'cliente_nombre' => 'Ronaldo Joya',
+            'cliente_documento' => '123456',
+            'fecha' => '2026-10-06',
+            'descuento' => 0,
+            'subtotal' => 26000,
+            'impuesto' => 0,
+            'total' => 26000,
+            'estado' => 'pagada',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->get(route('facturas.pdf', 1));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+        $descarga = $this->get(route('facturas.download', 1));
+        $descarga->assertOk();
+        $this->assertSame('application/pdf', $descarga->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment', $descarga->headers->get('Content-Disposition'));
+    }
+
+    public function test_listado_de_facturas_muestra_tabla_datatables(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\AuditarActividad::class);
+        \DB::table('facturas')->insert([
+            'id_factura' => 1,
+            'numero' => 'FAC-20261120-0001',
+            'cliente_nombre' => 'Cliente Alfa',
+            'cliente_documento' => '123456',
+            'fecha' => '2026-11-20',
+            'descuento' => 0,
+            'subtotal' => 100,
+            'impuesto' => 0,
+            'total' => 100,
+            'estado' => 'pagada',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('facturas.index', ['draw' => 1]))
+            ->assertOk()
+            ->assertJsonStructure(['draw', 'recordsTotal', 'recordsFiltered', 'data'])
+            ->assertJsonPath('data.0.0', 'FAC-20261120-0001');
+    }
     public function test_nueva_factura_abre_el_formulario_en_detalle_factura_y_facturas_solo_permite_ver(): void
     {
         \DB::table('facturas')->insert([
@@ -134,11 +189,18 @@ class FacturaPantallasTest extends TestCase
             ->assertOk()
             ->assertViewIs('detallefacturas.create')
             ->assertSee('Nueva factura')
-            ->assertSee('Guardar factura');
+            ->assertSee('Guardar factura')
+            ->assertSee('Cancelar')
+            ->assertSee('Imprimir')
+            ->assertDontSee('name="observaciones"', false)
+            ->assertDontSee('name="descuento"', false);
 
         $this->get(route('detallefacturas.edit', 1))
             ->assertOk()
             ->assertViewIs('detallefacturas.edit')
-            ->assertSee('Editar factura');
+            ->assertSee('Editar factura')
+            ->assertDontSee('name="observaciones"', false)
+            ->assertDontSee('name="descuento"', false)
+            ->assertDontSee('resumen-descuento', false);
     }
 }

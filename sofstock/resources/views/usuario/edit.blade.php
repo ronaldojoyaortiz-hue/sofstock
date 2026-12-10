@@ -9,8 +9,8 @@
         <p class="mt-1 text-sm text-slate-500">Actualiza los datos del usuario.</p>
     </div>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('usuarios.update', $usuario->id) }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('usuarios.update', $usuario->id) }}" method="POST" class="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
             @csrf
             @method('PUT')
 
@@ -71,19 +71,42 @@
             </div>
             <x-input name="documento" label="Número de documento" :value="old('documento', $usuario->documento)" />
 
-            <div>
-                <label for="id_rol" class="mb-1.5 block text-sm font-medium text-slate-700">Rol</label>
-                <select id="id_rol" name="id_rol" required class="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
-                    <option value="">Selecciona un rol</option>
-                    @foreach ($roles as $rol)
-                        <option value="{{ $rol->id_rol }}" @selected(old('id_rol', $usuario->id_rol) == $rol->id_rol)>{{ $rol->nombre_rol }}</option>
-                    @endforeach
-                </select>
-                @error('id_rol')
-                    <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
+            @if (auth()->user()?->esAdministrador() && !$usuario->esAdministrador())
+                @php($rolesSeleccionados = array_map('strval', old('roles', array_merge([(string) $usuario->id_rol], array_map('strval', $rolesAdicionalesSeleccionados)))))
+                <div class="relative min-w-0" x-data="{ open: false, selected: @js($rolesSeleccionados), primary: @js((string) old('id_rol', $usuario->id_rol)) }" @click.outside="open = false">
+                    <input type="hidden" name="id_rol" value="{{ old('id_rol', $usuario->id_rol) }}" :value="primary" required>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Seleccionar roles</label>
+                    <button type="button" @click="open = !open" :aria-expanded="open" class="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <span x-text="selected.length ? selected.length + ' roles seleccionados' : 'Seleccionar roles'"></span>
+                        <svg class="h-4 w-4 shrink-0 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7" /></svg>
+                    </button>
+                    <div x-show="open" x-cloak class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                        @foreach ($roles as $rol)
+                            <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                                <input x-model="selected" @change="$nextTick(() => { if ($event.target.checked) { if (!primary) primary = $event.target.value } else if (primary === $event.target.value) { primary = selected[0] || '' } })" type="checkbox" name="roles[]" value="{{ $rol->id_rol }}" @checked(in_array((string) $rol->id_rol, $rolesSeleccionados, true)) class="rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                <span>{{ $rol->nombre_rol }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('id_rol')
+                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                    @error('roles')
+                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                    @error('roles.*')
+                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            @elseif ($usuario->esAdministrador())
+                <input type="hidden" name="id_rol" value="{{ $usuario->id_rol }}">
+                <p class="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-600">El rol del administrador está protegido.</p>
+            @else
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Rol asignado</label>
+                    <p class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">{{ $usuario->rol?->nombre_rol }}</p>
+                </div>
+            @endif
             @if (auth()->user()?->esAdministrador())
                 <div>
                     <label for="activo" class="mb-1.5 block text-sm font-medium text-slate-700">Estado de la cuenta</label>
@@ -100,8 +123,8 @@
                 </div>
             @endif
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('usuarios.index') }}">Cancelar</x-button>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end md:col-span-2">
+                <x-button variant="secondary" href="{{ route('usuarios.index') }}">Volver a usuarios</x-button>
                 <x-button type="submit">Guardar cambios</x-button>
             </div>
         </form>

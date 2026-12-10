@@ -59,19 +59,15 @@
                 }
             </style>
 
-            <div>
-                <label class="mb-1.5 block text-sm font-medium text-slate-700">Observaciones</label>
-                <textarea name="observaciones" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">{{ old('observaciones') }}</textarea>
-            </div>
-
             <div class="ml-auto max-w-xs space-y-2 text-sm text-slate-700">
                 <div class="flex items-center justify-between"><span>Subtotal:</span><strong id="resumen-subtotal" class="text-slate-900">$0</strong></div>
                 <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900"><span>TOTAL:</span><strong id="resumen-total">$0</strong></div>
             </div>
 
             <div class="flex justify-end gap-3">
-                <x-button variant="secondary" href="{{ route('detallefacturas.index') }}">Cancelar</x-button>
+                <x-button variant="secondary" href="{{ route('facturas.index') }}">Cancelar</x-button>
                 <x-button type="submit">Guardar factura</x-button>
+                <x-button type="submit" name="imprimir" value="1">Imprimir</x-button>
             </div>
         </form>
     </x-card>
@@ -95,7 +91,7 @@
 
             const buildRow = (preset = {}) => {
                 const row = document.createElement('div');
-                row.className = 'grid gap-3 md:grid-cols-4';
+                row.className = 'grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4';
                 row.dataset.facturaRow = 'true';
 
                 const selectedProductId = preset.id_producto ?? '';

@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import 'datatables.net-dt';
+@import 'datatables.net-responsive-dt';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -6,4 +8,185 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+::selection {
+    background: #c7d2fe;
+    color: #1e293b;
+}
+
+::-moz-selection {
+    background: #c7d2fe;
+    color: #1e293b;
+}
+
+[data-datatable-filters] {
+    --filter-border: #cbd5e1;
+    --filter-text: #334155;
+    --filter-focus: #6366f1;
+}
+
+.list-filter-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.list-filter-search {
+    flex: 2 1 13rem;
+    min-width: 0;
+}
+
+.list-filter-date {
+    display: flex;
+    flex: 0 1 20rem;
+    width: 20rem;
+    max-width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.3rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.list-filter-date > input {
+    box-sizing: border-box;
+    width: 100%;
+    flex: none;
+}
+
+.list-filter-fields {
+    display: contents;
+}
+
+[data-datatable-filters] input:not([type='hidden']),
+[data-datatable-filters] select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 2.75rem;
+    flex: 1 1 9rem;
+    border: 1px solid var(--filter-border);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    padding: 0.625rem 0.875rem;
+    color: var(--filter-text);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+[data-datatable-filters] textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--filter-border);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    padding: 0.625rem 0.875rem;
+    color: var(--filter-text);
+    font-size: 0.875rem;
+}
+
+[data-datatable-filters] input[type='date'] {
+    padding-inline: 0.65rem;
+}
+
+[data-datatable-filters] input::placeholder {
+    color: #94a3b8;
+}
+
+[data-datatable-filters] input:not([type='hidden']):focus,
+[data-datatable-filters] select:focus,
+[data-datatable-filters] textarea:focus {
+    border-color: var(--filter-focus);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(99 102 241 / 16%);
+}
+
+.list-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+[data-datatable-filters] button {
+    min-height: 2.75rem;
+    border-radius: 0.75rem;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .list-filter-search {
+        flex-basis: 100%;
+    }
+
+    .list-filter-fields > *,
+    .list-filter-layout > [data-filter-field] {
+        flex-basis: calc(50% - 0.375rem);
+    }
+
+    .list-filter-actions {
+        flex: 1 1 100%;
+        margin-left: 0;
+    }
+
+    .list-filter-actions > button {
+        flex: 1 1 0;
+    }
+
+}
+
+/* Keep long audit and invoice filter sets grouped in predictable rows. */
+.list-filter-auditorias .list-filter-layout,
+.list-filter-facturas .list-filter-layout {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.875rem;
+}
+
+.list-filter-auditorias .list-filter-search,
+.list-filter-facturas .list-filter-search {
+    min-width: 0;
+}
+
+.list-filter-auditorias .list-filter-actions,
+.list-filter-facturas .list-filter-actions {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    padding-top: 0.25rem;
+}
+
+.list-filter-auditorias .list-filter-date,
+.list-filter-facturas .list-filter-date,
+.list-filter-reportes .list-filter-date {
+    flex-basis: 14rem;
+    width: 14rem;
+    max-width: 100%;
+    justify-self: start;
+}
+
+.list-filter-auditorias .list-filter-date > input,
+.list-filter-facturas .list-filter-date > input,
+.list-filter-reportes .list-filter-date > input {
+    height: 2.75rem !important;
+    min-height: 2.75rem !important;
+    max-height: 2.75rem !important;
+    padding: 0 0.875rem !important;
+}
+
+@media (max-width: 900px) {
+    .list-filter-auditorias .list-filter-layout,
+    .list-filter-facturas .list-filter-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    .list-filter-auditorias .list-filter-layout,
+    .list-filter-facturas .list-filter-layout { grid-template-columns: minmax(0, 1fr); }
 }

@@ -361,6 +361,29 @@ class SeguridadPermisosTest extends TestCase
         $this->assertDatabaseMissing('roles', ['id_rol' => $legacyRole->id_rol]);
     }
 
+    public function test_legacy_role_with_assigned_users_is_not_deleted(): void
+    {
+        $role = LegacyRole::withoutEvents(fn () => LegacyRole::create([
+            'nombre_rol' => 'contabilidad',
+            'descripcion' => 'Acceso de contabilidad',
+        ]));
+        Usuario::withoutEvents(fn () => Usuario::create([
+            'nombre' => 'Maria',
+            'apellido' => 'Socios',
+            'correo' => 'contabilidad@example.test',
+            'contrasena' => 'password',
+            'id_rol' => $role->id_rol,
+            'activo' => true,
+        ]));
+
+        $this->withoutMiddleware()
+            ->delete(route('roles.destroy', $role->id_rol))
+            ->assertRedirect(route('roles.index'))
+            ->assertSessionHas('error', 'No se puede eliminar este rol porque tiene usuarios asignados. Cambia primero el rol de esos usuarios.');
+
+        $this->assertDatabaseHas('roles', ['id_rol' => $role->id_rol]);
+    }
+
     public function test_non_administrator_cannot_access_permission_management_even_with_legacy_permission(): void
     {
         $memberRole = Role::create(['name' => 'socios', 'guard_name' => 'web']);

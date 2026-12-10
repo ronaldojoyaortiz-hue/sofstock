@@ -2,26 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\EgresoMensual;
 use App\Models\CambioPresupuesto;
+use App\Models\EgresoMensual;
 use App\Models\Facturas;
 use App\Models\MermaProducto;
 use App\Models\Producto;
 use App\Models\PresupuestoMensual;
 use App\Models\ReporteGenerado;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReporteController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'tipo' => ['nullable', Rule::in(['diario', 'semanal', 'mensual', 'anual', 'personalizado'])],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
         $tablasFinancierasListas = Schema::hasTable('presupuestos_mensuales')
             && Schema::hasTable('historial_presupuestos')
             && Schema::hasTable('egresos_mensuales')
@@ -30,14 +43,77 @@ class ReporteController extends Controller
             && Schema::hasTable('mermas_productos')
             && Schema::hasTable('reportes_generados');
 
+        $tieneReportesGenerados = Schema::hasTable('reportes_generados');
+        $reportes = $this->consultaReportes($filtros);
+
+        if ($request->has('draw')) {
+            if (! $reportes instanceof Builder) {
+                return response()->json([
+                    'draw' => max(0, (int) $request->input('draw', 0)),
+                    'recordsTotal' => 0,
+                    'recordsFiltered' => 0,
+                    'data' => [],
+                ]);
+            }
+
+            return DataTableResponse::make($reportes, $request,
+                ['id', 'tipo_reporte'],
+                [0 => 'id', 1 => 'created_at', 2 => 'tipo_reporte'],
+                function (ReporteGenerado $reporte): array {
+                    $usuario = auth()->user();
+                    $actions = '<div class="flex justify-end gap-2">'.DataTableActions::link(route('reports.pdf', $reporte), 'eye', 'Ver reporte');
+                    if ($usuario?->esAdministrador() || $usuario?->can('eliminar reportes')) {
+                        $actions .= DataTableActions::delete(route('reports.destroy', $reporte), 'Eliminar reporte', '¿Eliminar este reporte guardado?');
+                    }
+                    return [$reporte->id, $reporte->created_at?->format('d/m/Y H:i') ?? '', e(ucfirst($reporte->tipo_reporte)), $actions.'</div>'];
+                }
+            );
+        }
+
         return view('reportes.index', [
             'tablasFinancierasListas' => $tablasFinancierasListas,
-            'reportes' => Schema::hasTable('reportes_generados')
-                ? ReporteGenerado::query()->latest()->paginate(10)
-                : collect(),
-            'productos' => Producto::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre', 'stock_actual', 'precio_base']),
+            'tieneReportesGenerados' => $tieneReportesGenerados,
+            'reportes' => $reportes instanceof Builder ? $reportes->latest()->paginate(10)->withQueryString() : $reportes,
+            'filtros' => $filtros,
+            'hayFiltros' => collect($filtros)->contains(fn ($valor): bool => filled($valor)),
+            'productos' => Producto::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre', 'stock_actual', 'precio_base', 'id_proveedor']),
             'fechaPredeterminada' => now()->toDateString(),
         ]);
+    }
+
+    private function consultaReportes(array $filtros): Builder|Collection
+    {
+        if (! Schema::hasTable('reportes_generados')) {
+            return collect();
+        }
+
+        $consulta = ReporteGenerado::query();
+
+        if (filled($filtros['buscar'] ?? null)) {
+            $id = trim($filtros['buscar']);
+
+            if (! ctype_digit($id)) {
+                throw ValidationException::withMessages([
+                    'buscar' => 'Escribe un número válido para buscar por ID.',
+                ]);
+            }
+
+            $consulta->whereKey((int) $id);
+        }
+
+        if (filled($filtros['tipo'] ?? null)) {
+            $consulta->where('tipo_reporte', $filtros['tipo']);
+        }
+
+        if (filled($filtros['desde'] ?? null)) {
+            $consulta->whereDate('created_at', '>=', $filtros['desde']);
+        }
+
+        if (filled($filtros['hasta'] ?? null)) {
+            $consulta->whereDate('created_at', '<=', $filtros['hasta']);
+        }
+
+        return $consulta;
     }
 
     public function generar(Request $request): RedirectResponse
@@ -60,43 +136,15 @@ class ReporteController extends Controller
             'datos' => $this->datosReporte($rango),
         ]);
 
-        return redirect()->route('reports.show', $reporte)
+        return redirect()->route('reports.pdf', $reporte)
             ->with('success', 'El reporte quedó guardado.');
     }
 
-    public function show(ReporteGenerado $reporte): View
+    public function pdf(ReporteGenerado $reporte): View
     {
-        return view('reportes.show', compact('reporte'));
-    }
+        $reporte->loadMissing('usuario');
 
-    public function editar(ReporteGenerado $reporte): View
-    {
-        $referencia = match ($reporte->tipo_reporte) {
-            'semanal', 'diario' => $reporte->fecha_desde->toDateString(),
-            'anual' => $reporte->fecha_desde->format('Y'),
-            default => $reporte->fecha_desde->format('Y-m'),
-        };
-
-        return view('reportes.edit', compact('reporte', 'referencia'));
-    }
-
-    public function actualizar(Request $request, ReporteGenerado $reporte): RedirectResponse
-    {
-        $filtros = $this->validarFiltros($request);
-        $rango = $this->construirRango($filtros);
-
-        if (! $this->tablasFinancierasDisponibles()) {
-            return back()->with('error', 'No se puede actualizar el reporte hasta aplicar las migraciones pendientes.');
-        }
-
-        $reporte->update([
-            'tipo_reporte' => $rango['periodo'],
-            'fecha_desde' => $rango['desde']->toDateString(),
-            'fecha_hasta' => $rango['hasta']->toDateString(),
-            'datos' => $this->datosReporte($rango),
-        ]);
-
-        return redirect()->route('reports.show', $reporte)->with('success', 'El reporte se actualizó correctamente.');
+        return view('reportes.pdf', compact('reporte'));
     }
 
     public function eliminar(ReporteGenerado $reporte): RedirectResponse
@@ -138,8 +186,8 @@ class ReporteController extends Controller
             ->get();
 
         $ingresos = (float) $facturas->sum('total');
-        $inversiones = (float) $egresos->where('tipo', 'inversion_producto')->sum('monto');
-        $otrosGastos = (float) $egresos->where('tipo', 'gasto')->sum('monto');
+        $inversiones = 0.0;
+        $otrosGastos = (float) $egresos->sum('monto');
         $perdidaProductos = (float) $mermas->sum('valor_perdida');
         $presupuesto = $rango['periodo'] === 'mensual'
             ? PresupuestoMensual::query()->whereDate('mes', $rango['desde']->copy()->startOfMonth()->toDateString())->first()
@@ -151,6 +199,7 @@ class ReporteController extends Controller
                 'presupuesto_inicial' => $presupuesto?->presupuesto_inicial,
                 'ingresos' => $ingresos,
                 'inversiones' => $inversiones,
+                'gastos' => $otrosGastos,
                 'otros_gastos' => $otrosGastos,
                 'perdida_productos' => $perdidaProductos,
                 'resultado' => $ingresos - $inversiones - $otrosGastos - $perdidaProductos,
@@ -165,7 +214,7 @@ class ReporteController extends Controller
                 'total' => (float) $factura->total,
             ])->values()->all(),
             'movimientos' => $egresos->map(fn (EgresoMensual $egreso) => [
-                'tipo' => $egreso->tipo,
+                'tipo' => 'gasto',
                 'producto' => $egreso->producto?->nombre,
                 'proveedor' => $egreso->proveedor?->razon_social,
                 'descripcion' => $egreso->descripcion,
@@ -206,8 +255,8 @@ class ReporteController extends Controller
         $mermas = $tablasFinancierasListas
             ? MermaProducto::query()->whereBetween('fecha', [$desde, $hasta])->get()
             : collect();
-        $inversiones = (float) $egresos->where('tipo', 'inversion_producto')->sum('monto');
-        $otrosGastos = (float) $egresos->where('tipo', 'gasto')->sum('monto');
+        $inversiones = 0.0;
+        $otrosGastos = (float) $egresos->sum('monto');
         $perdidaProductos = (float) $mermas->sum('valor_perdida');
         $periodoMensual = $rango['periodo'] === 'mensual';
         $presupuesto = $periodoMensual && $tablasFinancierasListas
@@ -237,8 +286,7 @@ class ReporteController extends Controller
             fputcsv($archivo, ['Ingresos por ventas pagadas', number_format($ingresos, 2, '.', '')], ';');
 
             if ($tablasFinancierasListas) {
-                fputcsv($archivo, ['Inversión en productos', number_format($inversiones, 2, '.', '')], ';');
-                fputcsv($archivo, ['Otros gastos', number_format($otrosGastos, 2, '.', '')], ';');
+                fputcsv($archivo, ['Gastos y compras a proveedores', number_format($otrosGastos, 2, '.', '')], ';');
                 fputcsv($archivo, ['Pérdida por mermas de productos', number_format($perdidaProductos, 2, '.', '')], ';');
                 fputcsv($archivo, ['Ganancia / pérdida', number_format($ingresos - $inversiones - $otrosGastos - $perdidaProductos, 2, '.', '')], ';');
                 if ($periodoMensual && $presupuesto) {
@@ -246,14 +294,14 @@ class ReporteController extends Controller
                     fputcsv($archivo, ['Presupuesto final', number_format((float) $presupuesto->presupuesto_inicial + $ingresos - $inversiones - $otrosGastos, 2, '.', '')], ';');
                 }
             } else {
-                fputcsv($archivo, ['Inversiones, gastos y pérdidas', 'Requieren aplicar las migraciones pendientes'], ';');
+                fputcsv($archivo, ['Gastos, compras y pérdidas', 'Requieren aplicar las migraciones pendientes'], ';');
             }
 
             fputcsv($archivo, [], ';');
-            fputcsv($archivo, ['Inversiones y gastos', 'Producto', 'Proveedor', 'Detalle', 'Fecha', 'Monto'], ';');
+            fputcsv($archivo, ['Gastos y compras a proveedores', 'Producto', 'Proveedor', 'Detalle', 'Fecha', 'Monto'], ';');
             foreach ($egresos as $egreso) {
                 fputcsv($archivo, [
-                    $egreso->tipo === 'inversion_producto' ? 'Inversión en productos' : 'Otro gasto',
+                    'Gasto',
                     $egreso->producto?->nombre ?? '',
                     $egreso->proveedor?->razon_social ?? '',
                     $egreso->descripcion,
@@ -313,48 +361,6 @@ class ReporteController extends Controller
             ->with('success', 'El presupuesto inicial del mes se guardó correctamente.');
     }
 
-    public function guardarEgreso(Request $request): RedirectResponse
-    {
-        $filtros = $this->validarFiltros($request);
-        $datos = $request->validate([
-            'fecha' => ['required', 'date'],
-            'tipo' => ['required', 'in:inversion_producto,gasto'],
-            'descripcion' => ['nullable', 'required_if:tipo,gasto', 'string', 'max:180'],
-            'id_producto' => ['nullable', 'required_if:tipo,inversion_producto', 'integer', 'exists:productos,id'],
-            'monto' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-        ]);
-
-        $rango = $this->construirRango($filtros);
-        $fecha = Carbon::parse($datos['fecha']);
-        if ($fecha->lt($rango['desde']) || $fecha->gt($rango['hasta'])) {
-            return back()->withErrors(['fecha' => 'La fecha debe pertenecer al período seleccionado.'])->withInput();
-        }
-
-        $producto = null;
-        if ($datos['tipo'] === 'inversion_producto') {
-            $producto = Producto::with('proveedor')->findOrFail($datos['id_producto']);
-            if (! $producto->proveedor) {
-                return back()->withErrors([
-                    'id_producto' => 'Asigna un proveedor a este producto antes de registrar la inversión.',
-                ])->withInput();
-            }
-        }
-
-        EgresoMensual::query()->create([
-            'fecha' => $datos['fecha'],
-            'tipo' => $datos['tipo'],
-            'descripcion' => filled($datos['descripcion'] ?? null)
-                ? trim($datos['descripcion'])
-                : 'Compra de producto',
-            'monto' => $datos['monto'],
-            'id_producto' => $producto?->getKey(),
-            'id_proveedor' => $producto?->id_proveedor,
-        ]);
-
-        return redirect()->route('reports.index', $filtros)
-            ->with('success', 'El movimiento se registró correctamente.');
-    }
-
     public function eliminarEgreso(Request $request, EgresoMensual $egreso): RedirectResponse
     {
         $filtros = $this->validarFiltros($request);
@@ -381,10 +387,18 @@ class ReporteController extends Controller
             $producto = Producto::query()->whereKey($datos['id_producto'])->lockForUpdate()->firstOrFail();
             $stockActual = (float) $producto->getRawOriginal('stock_actual');
             $cantidad = (float) $datos['cantidad'];
+            $lotes = $producto->lotes()
+                ->where('cantidad_disponible', '>', 0)
+                ->orderByRaw('fecha_caducidad IS NULL')
+                ->orderBy('fecha_caducidad')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $cantidadDisponibleEnLotes = (float) $lotes->sum('cantidad_disponible');
 
-            if ($cantidad > $stockActual) {
+            if ($cantidad > $stockActual || $cantidad > $cantidadDisponibleEnLotes) {
                 throw ValidationException::withMessages([
-                    'cantidad' => "La cantidad supera el stock disponible ({$stockActual}).",
+                    'cantidad' => "La cantidad supera el disponible registrado ({$cantidadDisponibleEnLotes}).",
                 ]);
             }
 
@@ -395,14 +409,26 @@ class ReporteController extends Controller
                 ]);
             }
 
+            $pendiente = $cantidad;
+            foreach ($lotes as $lote) {
+                if ($pendiente <= 0) {
+                    break;
+                }
+
+                $cantidadLote = min((float) $lote->cantidad_disponible, $pendiente);
+                $lote->decrement('cantidad_disponible', $cantidadLote);
+                MermaProducto::query()->create([
+                    'id_producto' => $producto->getKey(),
+                    'id_lote' => $lote->getKey(),
+                    'fecha' => $datos['fecha'],
+                    'cantidad' => $cantidadLote,
+                    'valor_perdida' => round((float) $producto->precio_base * $cantidadLote, 2),
+                    'motivo' => $datos['motivo'],
+                ]);
+                $pendiente -= $cantidadLote;
+            }
+
             $producto->decrement('stock_actual', $cantidad);
-            MermaProducto::query()->create([
-                'id_producto' => $producto->getKey(),
-                'fecha' => $datos['fecha'],
-                'cantidad' => $cantidad,
-                'valor_perdida' => $valorPerdida,
-                'motivo' => $datos['motivo'],
-            ]);
         });
 
         return redirect()->route('reports.index')

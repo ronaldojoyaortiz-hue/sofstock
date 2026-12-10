@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\RolUsuarioService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +21,7 @@ class SolicitudRegistroController extends Controller
             ->where('estado_aprobacion', 'pendiente')
             ->orderBy('fecha_registro')
             ->paginate(15);
-        $roles = Rol::query()
-            ->whereRaw('LOWER(TRIM(nombre_rol)) NOT IN (?, ?, ?)', ['administrador', 'pendiente', 'secretaria'])
-            ->orderBy('nombre_rol')
-            ->get();
+        $roles = app(RolUsuarioService::class)->rolesDisponibles();
 
         return view('auth.registration-requests', compact('solicitudes', 'roles'));
     }
@@ -49,6 +46,11 @@ class SolicitudRegistroController extends Controller
         $solicitud = DB::transaction(function () use ($usuario, $validated): Usuario {
             $solicitud = Usuario::query()->lockForUpdate()->findOrFail($usuario);
             abort_unless($solicitud->estado_aprobacion === 'pendiente', 404);
+            app(RolUsuarioService::class)->validarDisponibilidad(
+                [(int) $validated['id_rol']],
+                (int) $solicitud->id,
+                'id_rol'
+            );
 
             $solicitud->id_rol = $validated['id_rol'];
             $solicitud->estado_aprobacion = 'aprobado';

@@ -9,8 +9,8 @@
         <p class="mt-1 text-sm text-slate-500">Modifica los detalles del rol.</p>
     </div>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('roles.update', $rol->id_rol) }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('roles.update', $rol->id_rol) }}" method="POST" class="grid min-w-0 grid-cols-1 gap-5">
             @csrf
             @method('PUT')
 
@@ -29,11 +29,11 @@
 
             <div>
                 <label for="descripcion" class="mb-1.5 block text-sm font-medium text-slate-700">Descripción</label>
-                <textarea id="descripcion" name="descripcion" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">{{ old('descripcion', $rol->descripcion) }}</textarea>
+                <textarea id="descripcion" name="descripcion" rows="4" class="w-full min-w-0 resize-y rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 transition placeholder:text-slate-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500">{{ old('descripcion', $rol->descripcion) }}</textarea>
             </div>
 
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('roles.index') }}">Cancelar</x-button>
+                <x-button variant="secondary" href="{{ route('roles.index') }}">Volver a roles</x-button>
                 <x-button type="submit">Actualizar rol</x-button>
             </div>
         </form>

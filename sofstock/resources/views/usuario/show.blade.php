@@ -44,8 +44,7 @@
                     Estado
                 </p>
 
-                <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-sm font-medium
-                    {{ $usuario->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
+                <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-sm font-medium {{ $usuario->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
                     {{ $usuario->activo ? 'Activo' : 'Inactivo' }}
                 </span>
             </div>
@@ -68,12 +67,16 @@
 
             <div class="sm:text-right">
                 <p class="text-xs uppercase tracking-wide text-slate-500">
-                    Rol
+                    Roles asignados
                 </p>
 
-                <p class="mt-1 font-medium text-slate-800">
-                    {{ $usuario->rol?->nombre_rol ?? 'Sin rol asignado' }}
-                </p>
+                <div class="mt-1 flex flex-wrap gap-1.5 sm:justify-end">
+                    @forelse ($usuario->roles as $rolAsignado)
+                        <span class="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">{{ $rolAsignado->name }}</span>
+                    @empty
+                        <span class="font-medium text-slate-800">{{ $usuario->rol?->nombre_rol ?? 'Sin rol asignado' }}</span>
+                    @endforelse
+                </div>
             </div>
 
             <div>

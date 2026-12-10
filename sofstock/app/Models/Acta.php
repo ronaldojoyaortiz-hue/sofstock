@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Acta extends Model
 {
@@ -24,6 +25,7 @@ class Acta extends Model
         'rol_id',
         'rol_nombre',
         'inmueble_id',
+        'id_contrato',
         'firmante_1_nombre',
         'firmante_1_cargo',
         'firmante_1_usuario_id',
@@ -36,6 +38,7 @@ class Acta extends Model
         'firmante_2_rol',
         'productos',
         'firmantes',
+        'archivos',
     ];
 
     protected function casts(): array
@@ -44,6 +47,7 @@ class Acta extends Model
             'fecha' => 'date',
             'productos' => 'array',
             'firmantes' => 'array',
+            'archivos' => 'array',
         ];
     }
 
@@ -79,6 +83,35 @@ class Acta extends Model
     public function inmueble(): BelongsTo
     {
         return $this->belongsTo(Inmobiliario::class, 'inmueble_id', 'id_inmueble');
+    }
+
+    public function contrato(): BelongsTo
+    {
+        return $this->belongsTo(Contrato::class, 'id_contrato', 'id_contrato');
+    }
+
+    public function contratosRelacionados(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Contrato::class,
+            'acta_contrato',
+            'id_acta',
+            'id_contrato',
+            'id',
+            'id_contrato'
+        )->withTimestamps();
+    }
+
+    public function inmuebles(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Inmobiliario::class,
+            'acta_inmueble',
+            'id_acta',
+            'id_inmueble',
+            'id',
+            'id_inmueble'
+        )->withTimestamps();
     }
 
     public function firmante1Usuario(): BelongsTo

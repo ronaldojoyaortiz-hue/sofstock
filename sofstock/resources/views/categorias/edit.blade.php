@@ -1,16 +1,16 @@
 @extends('layouts.app')
 
-@section('title', 'Editar categoría')
-@section('page-title', 'Editar categoría')
+@section('title', 'Editar categoria')
+@section('page-title', 'Editar categoria')
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-800">Editar categoría</h1>
+        <h1 class="text-2xl font-bold text-slate-800">Editar categoria: {{ $categoria->nombre }}</h1>
         <p class="mt-1 text-sm text-slate-500">Actualiza la información de {{ $categoria->nombre }}.</p>
     </div>
 
-    <x-card class="max-w-2xl">
-        <form action="{{ route('categorias.update', $categoria->id_categoria) }}" method="POST" class="space-y-5">
+    <x-card class="w-full">
+        <form action="{{ route('categorias.update', $categoria->id_categoria) }}" method="POST" class="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
             @csrf
             @method('PUT')
 
@@ -29,8 +29,8 @@
                 </select>
             </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <x-button variant="secondary" href="{{ route('categorias.index') }}">Cancelar</x-button>
+            <div class="flex flex-col-reverse gap-3 md:col-span-2 sm:flex-row sm:justify-end">
+                <x-button variant="secondary" href="{{ route('categorias.index') }}">Volver a categorías</x-button>
                 <x-button type="submit">Guardar cambios</x-button>
             </div>
         </form>

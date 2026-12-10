@@ -9,7 +9,7 @@ class MermaProducto extends Model
 {
     protected $table = 'mermas_productos';
 
-    protected $fillable = ['id_producto', 'fecha', 'cantidad', 'valor_perdida', 'motivo'];
+    protected $fillable = ['id_producto', 'id_lote', 'fecha', 'cantidad', 'valor_perdida', 'motivo'];
 
     protected $casts = [
         'fecha' => 'date',
@@ -20,5 +20,10 @@ class MermaProducto extends Model
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'id_producto', 'id');
+    }
+
+    public function lote(): BelongsTo
+    {
+        return $this->belongsTo(LoteProducto::class, 'id_lote', 'id');
     }
 }

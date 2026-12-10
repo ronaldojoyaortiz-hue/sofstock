@@ -18,20 +18,22 @@ class SeguridadSeeder extends Seeder
 
         $permissionsByModule = [
             'dashboard' => ['acceder', 'ver'],
-            'usuarios' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
+            'usuarios' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'roles' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'categorias' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'productos' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'facturas' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
+            'categorias' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'productos' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'facturas' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'detallefacturas' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'proveedores' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'inmuebles' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'contratos' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'actas' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
-            'auditorias' => ['acceder', 'ver', 'eliminar'],
-            'reportes' => ['acceder', 'ver', 'crear', 'editar', 'eliminar'],
+            'proveedores' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'inmuebles' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'contratos' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'actas' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
+            'auditorias' => ['acceder', 'ver', 'consultar', 'eliminar'],
+            'reportes' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'settings' => ['acceder', 'ver', 'editar'],
             'notificaciones' => ['acceder', 'ver', 'crear', 'eliminar'],
+            'alertas_stock' => ['acceder', 'ver'],
+            'alertas_caducidad' => ['acceder', 'ver'],
         ];
 
         foreach ($permissionsByModule as $module => $actions) {
@@ -47,6 +49,7 @@ class SeguridadSeeder extends Seeder
 
         DB::table('roles')
             ->select(['id_rol', 'nombre_rol'])
+            ->whereRaw('LOWER(TRIM(nombre_rol)) != ?', ['pendiente'])
             ->orderBy('id_rol')
             ->get()
             ->each(function (object $legacyRole): void {

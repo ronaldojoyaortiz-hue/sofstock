@@ -127,18 +127,6 @@
                     </tr>
 
                 @empty
-
-                    <tr>
-
-                        <td colspan="2"
-                            class="border border-slate-200 px-4 py-8 text-center text-slate-500">
-
-                            No hay roles registrados.
-
-                        </td>
-
-                    </tr>
-
                 @endforelse
 
             </tbody>

@@ -31,7 +31,6 @@ class NotificacionController extends Controller
     {
         return view('notificaciones.create', [
             'roles' => $this->notificaciones->rolesDisponibles(),
-            'usuarios' => $this->notificaciones->usuariosActivosDisponibles(),
         ]);
     }
 
@@ -42,13 +41,8 @@ class NotificacionController extends Controller
             'mensaje' => ['required', 'string', 'max:10000'],
             'fecha_evento' => ['nullable', 'date'],
             'lugar' => ['nullable', 'string', 'max:200'],
-            'usuarios' => ['nullable', 'array'],
-            'usuarios.*' => [
-                'integer',
-                Rule::exists('usuarios', 'id')->where('activo', true),
-            ],
-            'roles' => ['nullable', 'array'],
-            'roles.*' => ['integer', Rule::exists('roles', 'id_rol')],
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['required', 'integer', 'distinct', Rule::exists('roles', 'id_rol')],
         ]);
 
         $this->servicio->enviarManual($request->user(), $datos);
@@ -58,13 +52,25 @@ class NotificacionController extends Controller
             ->with('success', 'La notificación se envió correctamente.');
     }
 
-    public function destroy(Notificacion $notificacion): RedirectResponse
+    public function destroy(Request $request, Notificacion $notificacion): RedirectResponse
     {
-        $this->notificaciones->eliminar($notificacion);
+        abort_unless(
+            $this->notificaciones->ocultarParaUsuario($request->user(), $notificacion),
+            404
+        );
 
         return redirect()
             ->route('notificaciones.index')
-            ->with('success', 'La notificación se eliminó correctamente.');
+            ->with('success', 'La notificación se eliminó de tu cuenta.');
+    }
+
+    public function marcarTodasLeidas(Request $request): RedirectResponse
+    {
+        $cantidad = $this->notificaciones->marcarTodasComoLeidas($request->user());
+
+        return back()->with('success', $cantidad > 0
+            ? 'Todas tus notificaciones se marcaron como leídas.'
+            : 'No tienes notificaciones pendientes por leer.');
     }
 
     public function marcarLeida(Request $request, Notificacion $notificacion): RedirectResponse

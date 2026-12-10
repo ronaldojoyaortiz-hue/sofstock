@@ -9,42 +9,15 @@
     ];
     $nombreArchivo = 'Acta-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $acta->codigo) . '.pdf';
 @endphp
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $nombreArchivo }}</title>
+@extends('layouts.app')
+
+@section('title', 'Detalle del acta')
+@section('page-title', 'Detalle del acta')
+
+@push('styles')
     <style>
         * {
             box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            background: #eef2f7;
-            color: #111827;
-            font-family: "Times New Roman", Times, serif;
-            font-size: 12pt;
-            line-height: 1.5;
-        }
-
-        .toolbar {
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            padding: 18px;
-        }
-
-        .toolbar button {
-            border: 0;
-            border-radius: 6px;
-            background: #166534;
-            color: #fff;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            padding: 10px 18px;
         }
 
         .paper {
@@ -53,7 +26,21 @@
             margin: 0 auto 24px;
             padding: 16mm 15mm;
             background: #fff;
+            color: #111827;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 12pt;
+            line-height: 1.5;
         }
+
+        .pdf-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            max-width: 210mm;
+            margin: 0 auto 18px;
+        }
+
+        .pdf-download { border: 0; border-radius: 6px; background: #166534; color: #fff; cursor: pointer; font-size: 14px; font-weight: 600; padding: 10px 18px; }
 
         .header {
             display: flex;
@@ -181,23 +168,14 @@
         }
 
         @media print {
-            body {
-                background: #fff;
-            }
-
-            .toolbar {
-                display: none;
-            }
-
-            .paper {
-                width: auto;
-                min-height: 0;
-                margin: 0;
-                padding: 0;
-            }
+            body * { visibility: hidden; }
+            .sofstock-pdf-document, .sofstock-pdf-document * { visibility: visible; }
+            .sofstock-pdf-document { position: absolute; left: 0; top: 0; width: 100%; min-height: 0; margin: 0; padding: 0; }
+            .pdf-actions { display: none !important; }
         }
 
         @media screen and (max-width: 760px) {
+            .pdf-actions { max-width: none; }
             .paper {
                 width: 100%;
                 min-height: 0;
@@ -210,13 +188,15 @@
             }
         }
     </style>
-</head>
-<body>
-    <div class="toolbar">
-        <button type="button" onclick="descargarActaPdf()">Descargar PDF</button>
+@endpush
+
+@section('content')
+    <div class="pdf-actions">
+        <x-button variant="secondary" href="{{ route('actas.index') }}">Volver</x-button>
+        <button type="button" class="pdf-download" onclick="descargarActaPdf()">Descargar</button>
     </div>
 
-    <main id="acta-pdf-content" class="paper">
+    <div id="acta-pdf-content" class="paper sofstock-pdf-document">
         <header class="header">
             <img class="logo" src="{{ asset('images/sofstock-logo.png') }}" alt="Logo de Sofstock">
             <div class="header-text">
@@ -267,7 +247,7 @@
                         @foreach($acta->productos as $producto)
                             <tr>
                                 <td>{{ $producto['nombre'] ?? 'Producto sin nombre' }}</td>
-                                <td>{{ $producto['cantidad'] ?? '—' }}</td>
+                                <td>{{ number_format((int) ($producto['cantidad'] ?? 0), 0, ',', '.') }}</td>
                                 <td>{{ $producto['observaciones'] ?? '—' }}</td>
                             </tr>
                         @endforeach
@@ -297,8 +277,11 @@
                 @endforeach
             </div>
         </section>
-    </main>
+    </div>
 
+@endsection
+
+@push('scripts')
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" referrerpolicy="no-referrer"></script>
     <script>
         function descargarActaPdf() {
@@ -321,8 +304,5 @@
                 alert('No se pudo generar el PDF. Intenta nuevamente o usa la opción de impresión.');
             });
         }
-
-        window.addEventListener('load', descargarActaPdf, { once: true });
     </script>
-</body>
-</html>
+@endpush

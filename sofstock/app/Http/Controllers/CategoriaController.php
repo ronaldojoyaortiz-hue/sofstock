@@ -4,16 +4,56 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Categoria;
+use App\Support\ListSearch;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
+use Illuminate\Validation\Rule;
 
 class CategoriaController extends Controller
 {
     /**
      * Mostrar el listado de recursos.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $categorias = Categoria::all();
-        return view('categorias.index', compact('categorias'));
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'buscar_por' => ['nullable', 'string', 'max:50'],
+            'estado' => ['nullable', Rule::in(['activa', 'inactiva'])],
+        ]);
+        $consulta = Categoria::query();
+        ListSearch::apply($consulta, $filtros, [
+            'nombre' => 'nombre',
+            'descripcion' => 'descripcion',
+        ], 'id_categoria');
+
+        if (filled($filtros['estado'] ?? null)) {
+            $consulta->where('activa', $filtros['estado'] === 'activa');
+        }
+
+        if ($request->has('draw')) {
+            return DataTableResponse::make($consulta, $request,
+                ['id_categoria', 'nombre', 'descripcion'],
+                ['id_categoria', 'nombre', 'descripcion', 'activa'],
+                function (Categoria $categoria): array {
+                    $user = auth()->user();
+                    $actions = '<div class="flex justify-end gap-2">';
+                    if ($user?->can('editar categorias')) {
+                        $actions .= DataTableActions::link(route('categorias.edit', $categoria->id_categoria), 'pencil', 'Editar categoría');
+                    }
+                    if ($user?->can('eliminar categorias')) {
+                        $actions .= DataTableActions::delete(route('categorias.destroy', $categoria->id_categoria), 'Eliminar categoría', '¿Estás seguro de eliminar esta categoría?');
+                    }
+                    return [$categoria->id_categoria, e($categoria->nombre), e($categoria->descripcion ?: 'Sin descripción'), $categoria->activa ? 'Activa' : 'Inactiva', $actions.'</div>'];
+                }
+            );
+        }
+
+
+        $categorias = $consulta->orderBy('nombre')->paginate(15)->withQueryString();
+        $hayFiltros = collect($filtros)->except('buscar_por')->contains(fn ($valor): bool => filled($valor));
+
+        return view('categorias.index', compact('categorias', 'filtros', 'hayFiltros'));
     }
 
     /**

@@ -7,12 +7,14 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class NotificacionRepository
 {
     public function listarRecibidas(Usuario $usuario): LengthAwarePaginator
     {
         return $usuario->notificacionesRecibidas()
+            ->wherePivotNull('oculta_at')
             ->with([
                 'emisor:id,nombre,apellido',
                 'producto:id,nombre',
@@ -25,6 +27,7 @@ class NotificacionRepository
     public function contarNoLeidas(Usuario $usuario): int
     {
         return $usuario->notificacionesRecibidas()
+            ->wherePivotNull('oculta_at')
             ->wherePivotNull('leida_at')
             ->count();
     }
@@ -32,26 +35,9 @@ class NotificacionRepository
     public function rolesDisponibles(): Collection
     {
         return Rol::query()
-            ->whereHas('usuarios', fn ($query) => $query->where('activo', true))
+            ->withCount(['usuarios as usuarios_activos_count' => fn ($query) => $query->where('activo', true)])
             ->orderBy('nombre_rol')
             ->get();
-    }
-
-    public function usuariosActivosDisponibles(): Collection
-    {
-        return Usuario::query()
-            ->where('activo', true)
-            ->orderBy('nombre')
-            ->orderBy('apellido')
-            ->get(['id', 'nombre', 'apellido', 'correo', 'id_rol']);
-    }
-
-    public function usuariosActivosPorIds(array $ids): Collection
-    {
-        return Usuario::query()
-            ->where('activo', true)
-            ->whereIn('id', $ids)
-            ->get(['id']);
     }
 
     public function usuariosActivosPorRoles(array $idsRoles): Collection
@@ -70,14 +56,38 @@ class NotificacionRepository
         return $notificacion->load(['emisor', 'producto', 'usuariosDestinatarios']);
     }
 
-    public function eliminar(Notificacion $notificacion): void
+    public function ocultarParaUsuario(Usuario $usuario, Notificacion $notificacion): bool
     {
-        $notificacion->delete();
+        $relacion = $usuario->notificacionesRecibidas()
+            ->whereKey($notificacion->getKey());
+
+        if (! $relacion->exists()) {
+            return false;
+        }
+
+        $usuario->notificacionesRecibidas()->updateExistingPivot(
+            $notificacion->getKey(),
+            ['oculta_at' => now()]
+        );
+
+        return true;
+    }
+
+    public function marcarTodasComoLeidas(Usuario $usuario): int
+    {
+        $ahora = now();
+
+        return DB::table('notificacion_usuario')
+            ->where('id_usuario', $usuario->getKey())
+            ->whereNull('leida_at')
+            ->whereNull('oculta_at')
+            ->update(['leida_at' => $ahora, 'updated_at' => $ahora]);
     }
 
     public function marcarComoLeida(Usuario $usuario, Notificacion $notificacion): bool
     {
         $relacion = $usuario->notificacionesRecibidas()
+            ->wherePivotNull('oculta_at')
             ->whereKey($notificacion->getKey());
 
         if (! $relacion->exists()) {

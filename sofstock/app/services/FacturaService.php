@@ -5,15 +5,22 @@ namespace App\Services;
 use App\Models\Facturas;
 use App\Models\Producto;
 use App\Repositories\FacturaRepository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class FacturaService
 {
     public function __construct(private FacturaRepository $facturaRepository) {}
 
-    public function listarTodo()
+    public function listarTodo(array $filtros = []): LengthAwarePaginator
     {
-        return $this->facturaRepository->listarTodo();
+        return $this->facturaRepository->listarTodo($filtros);
+    }
+
+    public function consultaTodo(array $filtros = []): Builder
+    {
+        return $this->facturaRepository->consultaTodo($filtros);
     }
 
     public function buscar(int $id): Facturas
