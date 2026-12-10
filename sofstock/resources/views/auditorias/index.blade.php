@@ -3,6 +3,14 @@
 @section('title', 'Historial de auditoría')
 
 @section('content')
+@php
+    $usuarioActual = auth()->user();
+    $puedeEliminarAuditorias = $usuarioActual?->esAdministrador() || $usuarioActual?->can('eliminar auditorias');
+    $accionesTabla = [['label' => 'Ver', 'url' => route('auditorias.show', '__id__')]];
+    if ($usuarioActual?->can('eliminar auditorias')) {
+        $accionesTabla[] = ['label' => 'Eliminar', 'url' => route('auditorias.destroy', '__id__'), 'method' => 'DELETE', 'confirm' => 'La auditoría solo se ocultará de tu historial. ¿Continuar?'];
+    }
+@endphp
 <div class="space-y-6">
 
     {{-- Tabla de auditoría --}}
@@ -40,9 +48,32 @@
             @endif
         </div>
 
+        <div class="border-b border-gray-200 p-5">
+            <x-list-filters :action="route('auditorias.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$auditorias->total()" search-placeholder="Buscar actividad..." class="list-filter-auditorias">
+                <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'usuario' => 'Usuario', 'accion' => 'Acción', 'modulo' => 'Módulo', 'descripcion' => 'Descripción'] as $value => $label)
+                        <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? 'todos') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <input type="number" name="usuario" min="1" value="{{ $filtros['usuario'] ?? '' }}" placeholder="ID de usuario" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <input type="text" name="accion" value="{{ $filtros['accion'] ?? '' }}" placeholder="Acción" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <input type="text" name="modulo" value="{{ $filtros['modulo'] ?? '' }}" placeholder="Módulo" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <label class="list-filter-date">Desde<input type="date" name="fecha_desde" value="{{ $filtros['fecha_desde'] ?? '' }}" aria-label="Desde"></label>
+                <label class="list-filter-date">Hasta<input type="date" name="fecha_hasta" value="{{ $filtros['fecha_hasta'] ?? '' }}" aria-label="Hasta"></label>
+            </x-list-filters>
+        </div>
+
         <div class="overflow-x-auto">
 
-            <table class="min-w-full divide-y divide-gray-200">
+            <table data-datatable data-ajax-url="{{ route('auditorias.index') }}"
+                class="min-w-full divide-y divide-gray-200"
+                data-auditoria-table
+
+
+
+
+
+            >
 
                 <thead class="bg-gray-50">
                     <tr>
@@ -157,14 +188,6 @@
                         </tr>
 
                     @empty
-
-                        <tr>
-                            <td colspan="{{ auth()->user()?->esAdministrador() || auth()->user()?->can('eliminar auditorias') ? 7 : 6 }}"
-                                class="px-4 py-10 text-center text-sm text-gray-500">
-                                No hay registros de auditoría para mostrar.
-                            </td>
-                        </tr>
-
                     @endforelse
 
                 </tbody>
@@ -172,21 +195,17 @@
             </table>
         </div>
 
-        {{-- Paginación --}}
-        <div class="border-t border-gray-200 px-5 py-4">
-            {{ $auditorias->links() }}
-        </div>
-
     </div>
+
 
     @if (auth()->user()?->esAdministrador() || auth()->user()?->can('eliminar auditorias'))
         <script>
             const seleccionarTodas = document.getElementById('seleccionar-todas-auditorias');
-            const auditoriasSeleccionadas = document.querySelectorAll('.auditoria-seleccionada');
             const botonEliminarSeleccionadas = document.getElementById('eliminar-auditorias-seleccionadas-boton');
             const accionesSeleccionadas = document.getElementById('acciones-auditorias-seleccionadas');
             const seleccionarTodasValor = document.getElementById('seleccionar-todas-auditorias-valor');
             const actualizarSeleccion = () => {
+                const auditoriasSeleccionadas = document.querySelectorAll('.auditoria-seleccionada');
                 const seleccionadas = Array.from(auditoriasSeleccionadas).filter((checkbox) => checkbox.checked).length;
                 const todasSeleccionadas = seleccionarTodasValor.value === '1';
                 const haySeleccion = seleccionadas > 0 || todasSeleccionadas;
@@ -203,8 +222,8 @@
                 seleccionarTodasValor.value = this.checked ? '1' : '0';
                 actualizarSeleccion();
             });
-            auditoriasSeleccionadas.forEach((checkbox) => {
-                checkbox.addEventListener('change', actualizarSeleccion);
+            document.querySelector('[data-auditoria-table]')?.addEventListener('change', (event) => {
+                if (event.target instanceof HTMLInputElement && event.target.classList.contains('auditoria-seleccionada')) actualizarSeleccion();
             });
         </script>
     @endif

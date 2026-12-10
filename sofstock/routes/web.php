@@ -7,12 +7,15 @@ use App\Http\Controllers\BusquedaController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\ConsultasController;
+use App\Http\Controllers\AlertaCaducidadController;
 use App\Http\Controllers\ContratoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DetalleFacturaController;
 use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\InitialAdminController;
 use App\Http\Controllers\InmobiliarioController;
+use App\Http\Controllers\InventarioArrendamientoController;
+use App\Http\Controllers\MiInventarioController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
@@ -55,6 +58,7 @@ Route::middleware([
     Route::get('/notificaciones/crear', [NotificacionController::class, 'create'])->middleware('permiso:notificaciones,crear')->name('notificaciones.create');
     Route::post('/notificaciones', [NotificacionController::class, 'store'])->middleware('permiso:notificaciones,crear')->name('notificaciones.store');
     Route::patch('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida'])->whereNumber('notificacion')->middleware('permiso:notificaciones,ver')->name('notificaciones.leida');
+    Route::patch('/notificaciones/leidas', [NotificacionController::class, 'marcarTodasLeidas'])->middleware('permiso:notificaciones,ver')->name('notificaciones.leidas-todas');
     Route::delete('/notificaciones/{notificacion}', [NotificacionController::class, 'destroy'])->whereNumber('notificacion')->middleware('permiso:notificaciones,eliminar')->name('notificaciones.destroy');
     Route::post('/cambiar-contrasena', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::get('/seguridad/permisos', [SeguridadPermisosController::class, 'index'])->middleware('solo_administrador')->name('seguridad.permisos.index');
@@ -66,34 +70,52 @@ Route::middleware([
     Route::get('/seguridad/permisos/roles/{role}/permisos/{permission}', [SeguridadPermisosController::class, 'showAssignment'])->whereNumber(['role', 'permission'])->middleware('solo_administrador')->name('seguridad.permisos.assignment.show');
     Route::delete('/seguridad/permisos/roles/{role}/permisos/{permission}', [SeguridadPermisosController::class, 'destroyAssignment'])->whereNumber(['role', 'permission'])->middleware('solo_administrador')->name('seguridad.permisos.assignment.destroy');
     Route::get('/dashboard', DashboardController::class)->middleware('permiso:dashboard,ver')->name('dashboard.index');
+    Route::get('/alertas/caducidad', [AlertaCaducidadController::class, 'index'])->middleware('permiso:alertas_caducidad,ver')->name('alertas.caducidad.index');
+    Route::get('/alertas/caducidad/pdf', [AlertaCaducidadController::class, 'pdf'])->middleware('permiso:alertas_caducidad,ver')->name('alertas.caducidad.pdf');
     Route::get('/configuracion', [ConfiguracionController::class, 'index'])->middleware('permiso:settings,ver')->name('settings.index');
     Route::put('/configuracion', [ConfiguracionController::class, 'update'])->middleware('permiso:settings,editar')->name('settings.update');
     Route::get('/reportes', [ReporteController::class, 'index'])->middleware('permiso:reportes,ver')->name('reports.index');
     Route::get('/reportes/descargar', [ReporteController::class, 'descargar'])->middleware('permiso:reportes,ver')->name('reports.download');
     Route::post('/reportes/generar', [ReporteController::class, 'generar'])->middleware('permiso:reportes,crear')->name('reports.generate');
+    Route::get('/reportes/{reporte}/pdf', [ReporteController::class, 'pdf'])->whereNumber('reporte')->middleware('permiso:reportes,ver')->name('reports.pdf');
+    Route::get('/reportes/{reporte}', [ReporteController::class, 'pdf'])->whereNumber('reporte')->middleware('permiso:reportes,ver')->name('reports.show');
     Route::delete('/reportes/{reporte}', [ReporteController::class, 'eliminar'])->whereNumber('reporte')->middleware('permiso:reportes,eliminar')->name('reports.destroy');
-    Route::get('/reportes/{reporte}', [ReporteController::class, 'show'])->whereNumber('reporte')->middleware('permiso:reportes,ver')->name('reports.show');
     Route::post('/reportes/presupuesto', [ReporteController::class, 'guardarPresupuesto'])->middleware('permiso:reportes,editar')->name('reports.budget');
     Route::delete('/reportes/egresos/{egreso}', [ReporteController::class, 'eliminarEgreso'])->whereNumber('egreso')->middleware('permiso:reportes,eliminar')->name('reports.expenses.destroy');
     Route::post('/reportes/productos-danados', [ReporteController::class, 'guardarMerma'])->middleware('permiso:reportes,crear')->name('reports.spoilage.store');
     Route::resource('categorias', CategoriaController::class)->middleware('permiso:categorias');
     Route::resource('roles', RolController::class)->middleware('permiso:roles');
+    Route::get('/productos/{producto}/pdf', [ProductoController::class, 'pdf'])
+        ->whereNumber('producto')
+        ->middleware('permiso:productos,ver')
+        ->name('productos.pdf');
     Route::resource('productos', ProductoController::class)->middleware('permiso:productos');
-    Route::resource('facturas', FacturaController::class)
-        ->only(['index', 'show'])
-        ->middleware('permiso:facturas');
     Route::get('/facturas/crear', [DetalleFacturaController::class, 'create'])
         ->middleware('permiso:detallefacturas,crear')
         ->name('detallefacturas.create');
     Route::post('/facturas', [DetalleFacturaController::class, 'store'])
         ->middleware('permiso:detallefacturas,crear')
         ->name('detallefacturas.store');
+    Route::get('/facturas/{factura}/descargar', [FacturaController::class, 'download'])
+        ->whereNumber('factura')
+        ->middleware('permiso:facturas,ver')
+        ->name('facturas.download');
+    Route::get('/facturas/{factura}/pdf', [FacturaController::class, 'pdf'])
+        ->whereNumber('factura')
+        ->middleware('permiso:facturas,ver')
+        ->name('facturas.pdf');
+    Route::get('/detallefacturas', [DetalleFacturaController::class, 'index'])
+        ->middleware('permiso:detallefacturas')
+        ->name('detallefacturas.index');
+    Route::resource('facturas', FacturaController::class)
+        ->only(['index', 'show'])
+        ->middleware('permiso:facturas');
     Route::resource('detallefacturas', DetalleFacturaController::class)
         ->only(['edit', 'update'])
         ->middleware('permiso:detallefacturas');
     Route::delete('/detallefacturas/{detallefactura}', [DetalleFacturaController::class, 'destroy'])
         ->whereNumber('detallefactura')
-        ->middleware('permiso:detallefacturas,eliminar')
+        ->middleware('permiso:facturas,eliminar')
         ->name('detallefacturas.destroy');
     Route::resource('proveedores', ProveedorController::class)->middleware('permiso:proveedores');
     Route::resource('usuarios', UsuarioController::class)->middleware('permiso:usuarios');
@@ -102,26 +124,48 @@ Route::middleware([
     Route::delete('auditorias', [AuditoriaController::class, 'destroySelected'])->middleware('permiso:auditorias,eliminar')->name('auditorias.destroy-selected');
     Route::get('auditorias/{id}', [AuditoriaController::class, 'show'])->whereNumber('id')->middleware('permiso:auditorias,ver')->name('auditorias.show');
     Route::delete('auditorias/{id}', [AuditoriaController::class, 'destroy'])->whereNumber('id')->middleware('permiso:auditorias,eliminar')->name('auditorias.destroy');
-    Route::get('/contratos', [ContratoController::class, 'all'])->middleware('permiso:contratos,ver')->name('contratos.index');
     Route::get('/actas/{acta}/pdf', [ActaController::class, 'pdf'])
         ->whereNumber('acta')
         ->middleware('permiso:actas,ver')
         ->name('actas.pdf');
-    Route::get('/actas/{acta}/archivos/{indice}', [ActaController::class, 'archivo'])
-        ->whereNumber(['acta', 'indice'])
-        ->middleware('permiso:actas,ver')
-        ->name('actas.archivos.show');
     Route::patch('/actas/{acta}/estado', [ActaController::class, 'actualizarEstado'])
         ->whereNumber('acta')
         ->middleware('permiso:actas,editar')
         ->name('actas.estado');
     Route::resource('actas', ActaController::class)->middleware('permiso:actas');
-    Route::get('/contratos/crear', [ContratoController::class, 'createGlobal'])->middleware('permiso:contratos,crear')->name('contratos.create');
-    Route::post('/contratos/crear', [ContratoController::class, 'selectInmueble'])->middleware('permiso:contratos,crear')->name('contratos.select-inmueble');
+    Route::get('/contratos', [ContratoController::class, 'all'])
+        ->middleware('permiso:contratos,ver')
+        ->name('contratos.index');
+    Route::get('/contratos/crear', [ContratoController::class, 'createGlobal'])
+        ->middleware('permiso:contratos,crear')
+        ->name('contratos.create');
+    Route::post('/contratos/crear', [ContratoController::class, 'selectInmueble'])
+        ->middleware('permiso:contratos,crear')
+        ->name('contratos.select-inmueble');
     Route::get('/inmuebles/{inmueble}/archivos/{indice}', [InmobiliarioController::class, 'archivo'])->whereNumber(['inmueble', 'indice'])->middleware('permiso:inmuebles,ver')->name('inmuebles.archivos.show');
-    Route::get('/inmuebles/{inmueble}/contratos/{contrato}/archivos/{indice}', [ContratoController::class, 'archivo'])->whereNumber(['inmueble', 'contrato', 'indice'])->middleware('permiso:contratos,ver')->name('inmuebles.contratos.archivos.show');
+    Route::post('/inmuebles/{inmueble}/espacios', [InventarioArrendamientoController::class, 'storeEspacio'])
+        ->whereNumber('inmueble')
+        ->middleware('permiso:inmuebles,crear')
+        ->name('inmuebles.espacios.store');
+    Route::get('/inmuebles/{inmueble}/contratos/{contrato}/pdf', [ContratoController::class, 'pdf'])->whereNumber(['inmueble', 'contrato'])->middleware('permiso:contratos,ver')->name('inmuebles.contratos.pdf');
+    Route::get('/inmuebles/{inmueble}/contratos/{contrato}/inventario', [InventarioArrendamientoController::class, 'index'])
+        ->whereNumber(['inmueble', 'contrato'])
+        ->middleware('permiso:contratos,ver')
+        ->name('inmuebles.contratos.inventario.index');
+    Route::post('/inmuebles/{inmueble}/contratos/{contrato}/inventario', [InventarioArrendamientoController::class, 'store'])
+        ->whereNumber(['inmueble', 'contrato'])
+        ->middleware('permiso:contratos,crear')
+        ->name('inmuebles.contratos.inventario.store');
+    Route::put('/inmuebles/{inmueble}/contratos/{contrato}/inventario/{inventario}', [InventarioArrendamientoController::class, 'update'])
+        ->whereNumber(['inmueble', 'contrato', 'inventario'])
+        ->middleware('permiso:contratos,editar')
+        ->name('inmuebles.contratos.inventario.update');
     Route::resource('inmuebles', InmobiliarioController::class)->middleware('permiso:inmuebles');
-    Route::resource('inmuebles.contratos', ContratoController::class)->middleware('permiso:contratos');
+    Route::resource('inmuebles.contratos', ContratoController::class)
+        ->only(['index', 'create', 'store', 'show', 'destroy'])
+        ->middleware('permiso:contratos');
+    Route::get('/mi-inventario', [MiInventarioController::class, 'index'])
+        ->name('mi-inventario.index');
 
     Route::get('/consultas', [ConsultasController::class, 'index'])->name('consultas.index');
 

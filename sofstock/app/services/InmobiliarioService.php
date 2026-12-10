@@ -3,16 +3,37 @@
 namespace App\Services;
 
 use App\Models\Inmobiliario;
+use App\Support\ListSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
 
 class InmobiliarioService
 {
-    public function listar(): LengthAwarePaginator
+    public function listar(array $filtros = []): LengthAwarePaginator
     {
-        return Inmobiliario::query()
-            ->orderByDesc('id_inmueble')
-            ->paginate(10);
+        return $this->consultaListado($filtros)->paginate(10)->withQueryString();
+    }
+
+    public function consultaListado(array $filtros = []): Builder
+    {
+        $consulta = Inmobiliario::query();
+        ListSearch::apply($consulta, $filtros, [
+            'codigo' => 'codigo',
+            'tipo' => 'tipo_inmueble',
+            'direccion' => 'direccion',
+            'ciudad' => 'ciudad',
+        ], 'id_inmueble');
+
+        if (filled($filtros['tipo'] ?? null)) {
+            $consulta->where('tipo_inmueble', $filtros['tipo']);
+        }
+
+        if (filled($filtros['estado'] ?? null)) {
+            $consulta->where('estado', $filtros['estado']);
+        }
+
+        return $consulta->orderByDesc('id_inmueble');
     }
 
     public function obtener(int $id): Inmobiliario

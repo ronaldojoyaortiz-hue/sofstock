@@ -19,13 +19,12 @@ class Usuario extends Authenticatable
         'CE',
         'TI',
         'PAS',
-        'NIT',
     ];
 
     public const GENEROS = [
         'Masculino',
-        'no binario',
         'Femenino',
+        'no binario',
         'Prefiero no decirlo',
         'Otro',
     ];
@@ -79,6 +78,34 @@ class Usuario extends Authenticatable
         return $this->contrasena;
     }
 
+    public static function normalizarCorreo(?string $correo): ?string
+    {
+        if ($correo === null) {
+            return null;
+        }
+
+        $correo = trim($correo);
+        $separador = strrpos($correo, '@');
+
+        if ($separador === false) {
+            return $correo;
+        }
+
+        $usuario = substr($correo, 0, $separador);
+        $dominio = substr($correo, $separador + 1);
+
+        if (mb_strtolower($dominio) === 'gmail.com') {
+            return mb_strtolower($usuario) . '@gmail.com';
+        }
+
+        return $correo;
+    }
+
+    public function setCorreoAttribute(?string $correo): void
+    {
+        $this->attributes['correo'] = self::normalizarCorreo($correo);
+    }
+
     public function getEmailForPasswordReset(): string
     {
         return $this->correo;
@@ -114,6 +141,11 @@ class Usuario extends Authenticatable
     public function auditorias(): HasMany
     {
         return $this->hasMany(Auditoria::class, 'id_usuario', 'id');
+    }
+
+    public function contratosArrendamiento(): HasMany
+    {
+        return $this->hasMany(Contrato::class, 'id_arrendatario', 'id');
     }
 
     public function notificacionesEnviadas(): HasMany

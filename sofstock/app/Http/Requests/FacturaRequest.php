@@ -26,7 +26,6 @@ class FacturaRequest extends FormRequest
             'cliente_nombre' => ['required', 'string', 'max:150'],
             'cliente_documento' => ['nullable', 'string', 'max:30'],
             'fecha' => ['required', 'date'],
-            'descuento' => ['nullable', 'numeric', 'min:0'],
             'estado' => ['required', Rule::in(['borrador', 'emitida', 'pagada', 'anulada'])],
             'observaciones' => ['nullable', 'string'],
             'detalles' => ['required', 'array', 'min:1'],
@@ -35,7 +34,6 @@ class FacturaRequest extends FormRequest
             'detalles.*.cantidad' => ['required', 'numeric', 'gt:0'],
             'detalles.*.precio_unitario' => ['nullable', 'numeric', 'gte:0'],
             'detalles.*.porcentaje_impuesto' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'detalles.*.descuento' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }

@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Rol::observe(AuditoriaObserver::class);
         Usuario::observe(AuditoriaObserver::class);
 
-        View::composer(['layouts.app', 'reportes.index', 'reportes.show'], function ($view): void {
+        View::composer(['layouts.app', 'reportes.index', 'reportes.pdf', 'alertas.caducidad-pdf'], function ($view): void {
             $configuracion = Schema::hasTable('configuraciones_sistema')
                 ? ConfiguracionSistema::query()->find(1)
                 : null;

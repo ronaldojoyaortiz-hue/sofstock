@@ -7,6 +7,7 @@
 @php
     $esEdicion = $acta !== null;
     $tipoSeleccionado = old('tipo_acta', $acta?->tipo_acta ?? '');
+    $inmueblesSeleccionados = array_map('strval', old('inmuebles', $acta?->inmuebles->pluck('id_inmueble')->all() ?? []));
     $productosActa = old('productos', $acta?->productos ?? []);
     $productosActa = $productosActa ?: [['producto_id' => '', 'cantidad' => '1', 'observaciones' => '']];
     $siguienteIndiceProducto = max(array_map('intval', array_keys($productosActa))) + 1;
@@ -62,12 +63,16 @@
     }
 
     .acta-document #productos-section,
-    .acta-document #inmueble-section,
-    .acta-document fieldset {
+    .acta-document #inmueble-section {
         border: 0;
         border-top: 1px solid #9ca3af;
         border-radius: 0;
         background: transparent;
+        padding: 16px 0 0;
+    }
+
+    .acta-document fieldset {
+        border: 0;
         padding: 16px 0 0;
     }
 
@@ -224,7 +229,7 @@
                             </div>
                             <div>
                                 <label class="mb-1 block text-sm font-medium">Cantidad</label>
-                                <input name="productos[{{ $indice }}][cantidad]" type="number" min="0.01" step="0.01"
+                                <input name="productos[{{ $indice }}][cantidad]" type="number" min="1" step="1" inputmode="numeric"
                                        value="{{ $linea['cantidad'] ?? '1' }}" class="w-full rounded border-gray-300">
                             </div>
                             <div>
@@ -245,21 +250,23 @@
             </div>
 
             <div id="inmueble-section" @if(!in_array($tipoSeleccionado, ['entrega', 'devolucion'], true)) hidden @endif class="rounded border border-gray-400 p-4">
-                <label for="inmueble_id" class="mb-1 block font-semibold">Inmueble relacionado</label>
-                <p class="mb-2 text-sm text-gray-600">Selecciona el inmueble relacionado con la entrega o devolución.</p>
-                <select id="inmueble_id" name="inmueble_id" class="w-full rounded border-gray-400">
-                    <option value="">Selecciona un inmueble</option>
+                <div class="relative min-w-0" x-data="{ open: false, selected: @js($inmueblesSeleccionados) }" @click.outside="open = false">
+                    <label class="mb-1 block font-semibold">Inmuebles relacionados <span class="font-normal text-gray-500">(opcionales)</span></label>
+                    <button type="button" @click="open = !open" :aria-expanded="open" class="flex w-full items-center justify-between gap-3 rounded border border-gray-400 bg-white px-3 py-2 text-left text-sm text-gray-700">
+                        <span x-text="selected.length ? selected.length + ' inmuebles seleccionados' : 'Seleccionar inmuebles'"></span>
+                        <svg class="h-4 w-4 shrink-0 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7" /></svg>
+                    </button>
+                    <div x-show="open" x-cloak class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white p-2 shadow-lg">
                     @forelse($inmuebles as $inmueble)
-                        <option value="{{ $inmueble->id_inmueble }}" @selected((string) old('inmueble_id', $acta?->inmueble_id) === (string) $inmueble->id_inmueble)>
-                            {{ $inmueble->codigo }} · {{ $inmueble->tipo_inmueble }} · {{ $inmueble->direccion }}, {{ $inmueble->ciudad }}
-                        </option>
+                        <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            <input x-model="selected" type="checkbox" name="inmuebles[]" value="{{ $inmueble->id_inmueble }}" @checked(in_array((string) $inmueble->id_inmueble, $inmueblesSeleccionados, true)) class="rounded border-gray-300 text-blue-700 focus:ring-blue-500">
+                            <span>{{ $inmueble->codigo }} · {{ $inmueble->tipo_inmueble }} · {{ $inmueble->direccion }}, {{ $inmueble->ciudad }}</span>
+                        </label>
                     @empty
-                        <option value="" disabled>No hay inmuebles registrados</option>
+                        <p class="px-2 py-2 text-sm text-gray-500">No hay inmuebles registrados</p>
                     @endforelse
-                </select>
-                @if($inmuebles->isEmpty())
-                    <p class="mt-2 text-sm text-amber-700">Primero registra un inmueble para poder vincularlo al acta.</p>
-                @endif
+                    </div>
+                </div>
             </div>
 
             <div class="space-y-5">
@@ -309,20 +316,6 @@
                 </div>
             </div>
 
-            <div class="no-print rounded-lg border border-gray-200 p-4">
-                <label for="archivos-acta" class="mb-1 block font-semibold">Documentos del acta</label>
-                <input id="archivos-acta" name="archivos[]" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" multiple class="w-full rounded border border-gray-300 p-2">
-                <p class="mt-1 text-sm text-gray-500">Hasta 10 archivos PDF, Word, Excel o imágenes; máximo 10 MB cada uno.</p>
-                @error('archivos') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-                @error('archivos.*') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-                @if($esEdicion && $acta->archivos)
-                    <ul class="mt-3 space-y-1 text-sm">
-                        @foreach($acta->archivos as $indice => $archivo)
-                            <li><a class="text-blue-700 hover:underline" href="{{ route('actas.archivos.show', [$acta, $indice]) }}" target="_blank" rel="noopener">{{ $archivo['name'] }}</a></li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
 
             @include('actas._firmantes')
 
@@ -351,7 +344,7 @@
         </div>
         <div>
             <label class="mb-1 block text-sm font-medium">Cantidad</label>
-            <input data-field="cantidad" type="number" min="0.01" step="0.01" value="1" class="w-full rounded border-gray-300">
+            <input data-field="cantidad" type="number" min="1" step="1" inputmode="numeric" value="1" class="w-full rounded border-gray-300">
         </div>
         <div>
             <label class="mb-1 block text-sm font-medium">Observaciones</label>
@@ -369,7 +362,6 @@
         const tipoAyuda = document.getElementById('tipo-ayuda');
         const productosSection = document.getElementById('productos-section');
         const inmuebleSection = document.getElementById('inmueble-section');
-        const inmueble = document.getElementById('inmueble_id');
         const horaSection = document.getElementById('hora-section');
         const hora = document.getElementById('hora');
         const productosList = document.getElementById('productos-list');
@@ -380,7 +372,6 @@
         const actualizarTipo = () => {
             const tieneTipo = Boolean(tipo.value);
             const muestraProductos = ['entrega', 'inventario'].includes(tipo.value);
-            const esDevolucion = tipo.value === 'devolucion';
             const tipoLabels = {
                 entrega: 'ACTA DE ENTREGA',
                 recibo: 'ACTA DE RECIBO',
@@ -397,8 +388,6 @@
             documentTitle.textContent = tipoLabels[tipo.value] || 'ACTA';
             productosSection.hidden = !muestraProductos;
             inmuebleSection.hidden = !['entrega', 'devolucion'].includes(tipo.value);
-            inmueble.required = tieneTipo && esDevolucion;
-            inmueble.disabled = !tieneTipo || !['entrega', 'devolucion'].includes(tipo.value);
             hora.disabled = !tieneTipo;
 
             productosList.querySelectorAll('.product-select').forEach((select) => {

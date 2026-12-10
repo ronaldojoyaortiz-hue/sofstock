@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Repositories\ProveedoresRepository;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProveedoresServices
 {
@@ -13,9 +14,14 @@ class ProveedoresServices
         $this->proveedoresRepository = $proveedoresRepository;
     }
 
-    public function listartodo()
+    public function listartodo(array $filtros = [])
     {
-        return $this->proveedoresRepository->listartodo();
+        return $this->proveedoresRepository->listartodo($filtros);
+    }
+
+    public function consultaListado(array $filtros = []): Builder
+    {
+        return $this->proveedoresRepository->consultaListado($filtros);
     }
 
     public function guardar(array $datos)

@@ -39,7 +39,6 @@
                 <x-input name="fecha" type="date" label="Fecha" :value="old('fecha', $factura->fecha->format('Y-m-d'))" required />
                 <x-input name="cliente_nombre" label="Nombre del cliente" :value="old('cliente_nombre', $factura->cliente_nombre)" required />
                 <x-input name="cliente_documento" label="Documento del cliente" :value="old('cliente_documento', $factura->cliente_documento)" />
-                <x-input name="descuento" type="number" step="0.01" min="0" label="Descuento total" :value="old('descuento', $factura->descuento)" />
                 <div>
                     <label class="mb-1.5 block text-sm font-medium text-slate-700">Estado</label>
                     <select name="estado" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">
@@ -69,14 +68,8 @@
                 }
             </style>
 
-            <div>
-                <label class="mb-1.5 block text-sm font-medium text-slate-700">Observaciones</label>
-                <textarea name="observaciones" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">{{ old('observaciones', $factura->observaciones) }}</textarea>
-            </div>
-
             <div class="ml-auto max-w-xs space-y-2 text-sm text-slate-700">
                 <div class="flex items-center justify-between"><span>Subtotal:</span><strong id="resumen-subtotal" class="text-slate-900">$0</strong></div>
-                <div class="flex items-center justify-between"><span>Descuento:</span><strong id="resumen-descuento" class="text-slate-900">$0</strong></div>
                 <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900"><span>TOTAL:</span><strong id="resumen-total">$0</strong></div>
             </div>
 
@@ -201,15 +194,11 @@
                     subtotal += lineSubtotal;
                 });
 
-                const descuentoInput = document.querySelector('[name="descuento"]');
-                const descuento = Number(descuentoInput?.value || 0);
                 document.getElementById('resumen-subtotal').textContent = formatCurrency(subtotal);
-                document.getElementById('resumen-descuento').textContent = formatCurrency(descuento);
-                document.getElementById('resumen-total').textContent = formatCurrency(Math.max(subtotal - descuento, 0));
+                document.getElementById('resumen-total').textContent = formatCurrency(subtotal);
             };
 
             addButton.addEventListener('click', () => buildRow());
-            document.querySelector('[name="descuento"]').addEventListener('input', updateSummary);
 
             if (Array.isArray(existingRows) && existingRows.length > 0) {
                 existingRows.forEach((rowData) => buildRow(rowData));

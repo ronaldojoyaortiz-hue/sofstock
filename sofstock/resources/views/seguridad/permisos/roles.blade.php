@@ -1,12 +1,17 @@
 @extends('layouts.app')
 
-@section('title', $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol')
-@section('page-title', $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol')
+@php
+    $tituloPermisos = $showRolePicker
+        ? 'Gestionar permisos'
+        : ($showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol');
+@endphp
+@section('title', $tituloPermisos)
+@section('page-title', $tituloPermisos)
 
 @section('content')
     <div class="mb-6 flex items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">{{ $showMatrix && $canManage ? 'Editar permisos' : 'Permisos por rol' }}</h1>
+            <h1 class="text-2xl font-bold text-slate-800">{{ $tituloPermisos }}</h1>
             <p class="mt-1 text-sm text-slate-500">Define qué acciones puede realizar cada rol en cada módulo.</p>
         </div>
         @if ($showRolePicker)
@@ -152,7 +157,32 @@
                     @method('PUT')
 
                     <div class="space-y-5 p-5 sm:p-6">
-                        @forelse ($permissions as $module => $modulePermissions)
+                        @if ($permissions->isEmpty())
+                            <p class="text-sm text-slate-500">No hay permisos registrados para asignar.</p>
+                        @else
+                            @php
+                                $grupoPermisosAnterior = null;
+                            @endphp
+                            @foreach ($permissions as $module => $modulePermissions)
+                            @if ($grupoPermisosAnterior !== $modulePermissions['grupo'])
+                                @if ($modulePermissions['grupo'] === 'Tienda nueva')
+                                <div class="rounded-xl border border-primary-200 bg-primary-50 px-5 py-4">
+                                    <h3 class="text-base font-bold text-primary-900">{{ $modulePermissions['grupo'] }}</h3>
+                                    <h4 class="mt-2 text-sm font-semibold text-primary-900">Inventario</h4>
+                                    <label class="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-primary-200 bg-white px-3 py-3 text-sm text-slate-700">
+                                        <input type="checkbox" name="permissions[]" value="{{ $permisoTiendaNueva->id }}"
+                                            @checked($selectedRole->permissions->contains('id', $permisoTiendaNueva->id))
+                                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                                            aria-label="Permiso Tienda nueva">
+                                        <span><strong>Tienda nueva</strong><span class="mt-0.5 block text-xs text-slate-500">Permite ver los listados de productos, categorías, proveedores y caducidad. No habilita otras acciones.</span></span>
+                                    </label>
+                                    <p class="mt-1 text-sm text-primary-800">Listados de productos, categorías, proveedores y caducidad.</p>
+                                </div>
+                                @endif
+                                @php
+                                    $grupoPermisosAnterior = $modulePermissions['grupo'];
+                                @endphp
+                            @endif
                             @php
                                 $availableActions = collect($modulePermissions['actions'])
                                     ->filter(fn ($permission) => $permission !== null);
@@ -208,9 +238,8 @@
                                     </div>
                                 @endif
                             </section>
-                        @empty
-                            <p class="text-sm text-slate-500">No hay permisos registrados para asignar.</p>
-                        @endforelse
+                            @endforeach
+                        @endif
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 px-5 py-4">
@@ -219,7 +248,25 @@
                 </form>
             @else
                 <div class="space-y-5 p-5 sm:p-6">
+                    @php
+                        $grupoPermisosAnterior = null;
+                    @endphp
                     @forelse ($permissions as $modulePermissions)
+                        @if ($grupoPermisosAnterior !== $modulePermissions['grupo'])
+                            @if ($modulePermissions['grupo'] === 'Tienda nueva')
+                            <div class="rounded-xl border border-primary-200 bg-primary-50 px-5 py-4">
+                                <h3 class="text-base font-bold text-primary-900">{{ $modulePermissions['grupo'] }}</h3>
+                                <h4 class="mt-2 text-sm font-semibold text-primary-900">Inventario</h4>
+                                <p class="mt-3 text-sm {{ $selectedRole->permissions->contains('id', $permisoTiendaNueva->id) ? 'text-emerald-700' : 'text-slate-500' }}">
+                                    Tienda nueva: {{ $selectedRole->permissions->contains('id', $permisoTiendaNueva->id) ? 'habilitado' : 'deshabilitado' }}
+                                </p>
+                                <p class="mt-1 text-sm text-primary-800">Listados de productos, categorías, proveedores y caducidad.</p>
+                            </div>
+                            @endif
+                            @php
+                                $grupoPermisosAnterior = $modulePermissions['grupo'];
+                            @endphp
+                        @endif
                         @php
                             $assignedActions = collect($modulePermissions['actions'])
                                 ->filter(fn ($permission) => $permission && $selectedRole->permissions->contains('id', $permission->id));

@@ -74,7 +74,7 @@
             @if (auth()->user()?->esAdministrador() && !$usuario->esAdministrador())
                 @php($rolesSeleccionados = array_map('strval', old('roles', array_merge([(string) $usuario->id_rol], array_map('strval', $rolesAdicionalesSeleccionados)))))
                 <div class="relative min-w-0" x-data="{ open: false, selected: @js($rolesSeleccionados), primary: @js((string) old('id_rol', $usuario->id_rol)) }" @click.outside="open = false">
-                    <input type="hidden" name="id_rol" :value="primary" required>
+                    <input type="hidden" name="id_rol" value="{{ old('id_rol', $usuario->id_rol) }}" :value="primary" required>
                     <label class="mb-1.5 block text-sm font-medium text-slate-700">Seleccionar roles</label>
                     <button type="button" @click="open = !open" :aria-expanded="open" class="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
                         <span x-text="selected.length ? selected.length + ' roles seleccionados' : 'Seleccionar roles'"></span>
@@ -83,7 +83,7 @@
                     <div x-show="open" x-cloak class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
                         @foreach ($roles as $rol)
                             <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                                <input x-model="selected" @change="$nextTick(() => { if ($event.target.checked) { if (!primary) primary = $event.target.value } else if (primary === $event.target.value) { primary = selected[0] || '' } })" type="checkbox" value="{{ $rol->id_rol }}" @checked(in_array((string) $rol->id_rol, $rolesSeleccionados, true)) class="rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                <input x-model="selected" @change="$nextTick(() => { if ($event.target.checked) { if (!primary) primary = $event.target.value } else if (primary === $event.target.value) { primary = selected[0] || '' } })" type="checkbox" name="roles[]" value="{{ $rol->id_rol }}" @checked(in_array((string) $rol->id_rol, $rolesSeleccionados, true)) class="rounded border-slate-300 text-primary-600 focus:ring-primary-500">
                                 <span>{{ $rol->nombre_rol }}</span>
                             </label>
                         @endforeach

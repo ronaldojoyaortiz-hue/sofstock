@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Producto extends Model
 {
@@ -21,6 +22,7 @@ class Producto extends Model
         'stock_minimo',
         'unidad_base',
         'precio_base',
+        'precio_compra',
         'activo',
         'fecha_caducidad',
         'fecha_registro',
@@ -31,6 +33,7 @@ class Producto extends Model
         'stock_actual' => 'integer',
         'stock_minimo' => 'integer',
         'precio_base' => 'decimal:2',
+        'precio_compra' => 'decimal:2',
         'activo' => 'boolean',
         'fecha_caducidad' => 'date',
         'fecha_registro' => 'datetime',
@@ -52,6 +55,16 @@ class Producto extends Model
     public function proveedor()
     {
         return $this->belongsTo(Proveedores::class, 'id_proveedor', 'id_proveedor');
+    }
+
+    public function lotes(): HasMany
+    {
+        return $this->hasMany(LoteProducto::class, 'id_producto', 'id');
+    }
+
+    public function mermas(): HasMany
+    {
+        return $this->hasMany(MermaProducto::class, 'id_producto', 'id');
     }
 
     public function detallesFactura()

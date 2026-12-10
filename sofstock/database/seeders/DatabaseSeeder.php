@@ -14,6 +14,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(SeguridadSeeder::class);
+        $this->call([
+            DatosInicialesSeeder::class,
+            SeguridadSeeder::class,
+        ]);
     }
 }

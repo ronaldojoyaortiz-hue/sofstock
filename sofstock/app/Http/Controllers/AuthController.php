@@ -45,6 +45,10 @@ class AuthController extends Controller
             Cookie::queue(Cookie::forget('sofstock_correo_recordado'));
         }
 
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
+
         $credenciales = $request->validate([
             'correo' => ['required', 'email'],
             'contrasena' => ['required', 'string'],
@@ -153,6 +157,10 @@ class AuthController extends Controller
             return redirect()->route('initial-admin.create');
         }
 
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
+
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
             'apellido' => ['required', 'string', 'max:100'],
@@ -222,6 +230,10 @@ class AuthController extends Controller
 
     public function findRecoveryQuestion(Request $request)
     {
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
+
         $validated = $request->validate(['correo' => ['required', 'email']]);
         $usuario = Usuario::where('correo', $validated['correo'])
             ->where('activo', true)

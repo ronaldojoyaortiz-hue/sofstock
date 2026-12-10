@@ -32,6 +32,66 @@ class UsuarioCrudTest extends TestCase
             ->assertSee('Pasaporte');
     }
 
+    public function test_administrator_can_filter_users_by_search_role_and_status(): void
+    {
+        $rolAdministrador = Rol::create(['nombre_rol' => 'Administrador']);
+        $rolTesorero = Rol::create(['nombre_rol' => 'Tesorero']);
+        $rolSocios = Rol::create(['nombre_rol' => 'Socios']);
+        $administrador = Usuario::create([
+            'nombre' => 'Luis',
+            'apellido' => 'Admin',
+            'correo' => 'admin@example.com',
+            'contrasena' => Hash::make('password123'),
+            'id_rol' => $rolAdministrador->id_rol,
+            'activo' => true,
+        ]);
+        $ana = Usuario::create([
+            'nombre' => 'Ana',
+            'apellido' => 'Lopez',
+            'correo' => 'ana@example.com',
+            'documento' => '12345',
+            'contrasena' => Hash::make('password123'),
+            'id_rol' => $rolTesorero->id_rol,
+            'activo' => true,
+        ]);
+        Usuario::create([
+            'nombre' => 'Luis',
+            'apellido' => 'Ruiz',
+            'correo' => 'luis@example.com',
+            'contrasena' => Hash::make('password123'),
+            'id_rol' => $rolSocios->id_rol,
+            'activo' => false,
+        ]);
+
+        $this->actingAs($administrador)
+            ->get(route('usuarios.index', [
+                'buscar' => 'Ana Lopez',
+                'rol' => $rolTesorero->id_rol,
+                'estado' => 'activo',
+            ]))
+            ->assertOk()
+            ->assertSee('Ana Lopez')
+            ->assertDontSee('Luis Ruiz')
+            ->assertSee('Limpiar filtros');
+
+        $this->actingAs($administrador)
+            ->get(route('usuarios.index', [
+                'buscar' => (string) $ana->id,
+                'buscar_por' => 'id',
+            ]))
+            ->assertOk()
+            ->assertSee('Ana Lopez')
+            ->assertDontSee('Luis Ruiz');
+
+        foreach (['Ana Lopez', 'ana@example.com', '12345'] as $termino) {
+            $this->actingAs($administrador)
+                ->get(route('usuarios.index', ['buscar' => $termino]))
+                ->assertOk()
+                ->assertSee('Ana Lopez')
+                ->assertDontSee('Luis Ruiz');
+        }
+    }
+
     public function test_usuario_details_page_shows_user_information_without_password(): void
     {
         $rol = Rol::create(['nombre_rol' => 'Administrador']);
@@ -82,6 +142,21 @@ class UsuarioCrudTest extends TestCase
             ->assertOk()
             ->assertSee('value="'.$password.'"', false)
             ->assertDontSee($usuario->contrasena);
+    }
+
+    public function test_gmail_address_is_trimmed_and_normalized_when_saving_a_user(): void
+    {
+        $rol = Rol::create(['nombre_rol' => 'Administrador']);
+        $usuario = Usuario::create([
+            'nombre' => 'Ana',
+            'apellido' => 'Lopez',
+            'correo' => '  Ana.Lopez@GMAIL.COM ',
+            'contrasena' => Hash::make('password123'),
+            'id_rol' => $rol->id_rol,
+            'activo' => true,
+        ]);
+
+        $this->assertSame('ana.lopez@gmail.com', $usuario->fresh()->correo);
     }
 
     public function test_usuario_edit_page_shows_account_status_without_password_fields(): void

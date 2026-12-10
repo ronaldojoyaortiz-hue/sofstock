@@ -8,11 +8,10 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActaService;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use RuntimeException;
 
 class ActaController extends Controller
 {
@@ -28,11 +27,48 @@ class ActaController extends Controller
         protected ActaService $actaService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $actas = $this->actaService->listar();
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'buscar_por' => ['nullable', 'string', 'max:50'],
+            'tipo' => ['nullable', Rule::in(self::TIPOS_ACTA)],
+            'estado' => ['nullable', Rule::in([
+                'borrador',
+                'pendiente_aprobacion',
+                'aprobada',
+                'firmada',
+                'anulada',
+            ])],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
+        $consulta = $this->actaService->consulta($filtros);
 
-        return view('actas.index', compact('actas'));
+        if ($request->has('draw')) {
+            return DataTableResponse::make($consulta, $request,
+                ['codigo', 'titulo', 'tipo_acta', 'estado'],
+                ['codigo', 'tipo_acta', 'fecha', 'estado'],
+                function (Acta $acta): array {
+                    $user = auth()->user();
+                    $actions = '<div class="flex items-center justify-center gap-3">';
+                    if ($user?->can('ver actas')) {
+                        $actions .= DataTableActions::link(route('actas.show', $acta->id), 'eye', 'Ver acta');
+                    }
+                    if ($user?->can('eliminar actas')) {
+                        $actions .= DataTableActions::delete(route('actas.destroy', $acta->id), 'Eliminar acta', '¿Deseas eliminar esta acta?');
+                    }
+                    $types = ['entrega' => 'Acta de entrega', 'recibo' => 'Acta de recibo', 'junta_directiva' => 'Junta directiva', 'asamblea' => 'Asamblea', 'inventario' => 'Acta de inventario', 'devolucion' => 'Acta de devolución'];
+                    return [e($acta->codigo), e($types[$acta->tipo_acta] ?? $acta->tipo_acta), $acta->fecha?->format('d/m/Y') ?? '', e(ucfirst(str_replace('_', ' ', $acta->estado))), $actions.'</div>'];
+                }
+            );
+        }
+
+        $actas = $consulta->paginate(10)->withQueryString();
+        $tiposActa = self::TIPOS_ACTA;
+        $hayFiltros = collect($filtros)->except('buscar_por')->contains(fn ($valor): bool => filled($valor));
+
+        return view('actas.index', compact('actas', 'tiposActa', 'filtros', 'hayFiltros'));
     }
 
     public function create()
@@ -69,11 +105,6 @@ class ActaController extends Controller
     {
         $data = $this->validarActa($request);
         $acta = $this->actaService->registrar($data);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $acta->id);
-        if ($archivos !== []) {
-            $acta->archivos = $archivos;
-            $acta->save();
-        }
 
         return redirect()
             ->route('actas.index')
@@ -92,19 +123,6 @@ class ActaController extends Controller
         $acta = $this->actaService->consultar($acta->id);
 
         return view('actas.pdf', compact('acta'));
-    }
-
-    public function archivo(Acta $acta, int $indice)
-    {
-        $archivo = $acta->archivos[$indice] ?? null;
-        abort_unless(is_array($archivo) && isset($archivo['path'], $archivo['name']), 404);
-
-        $mime = $archivo['mime'] ?? 'application/octet-stream';
-        $disposition = str_starts_with($mime, 'image/') || $mime === 'application/pdf'
-            ? 'inline'
-            : 'attachment';
-
-        return Storage::disk('local')->response($archivo['path'], $archivo['name'], ['Content-Type' => $mime], $disposition);
     }
 
     public function actualizarEstado(Request $request, Acta $acta)
@@ -132,6 +150,7 @@ class ActaController extends Controller
     public function edit(Acta $acta)
     {
         $usuariosFirmantes = $this->usuariosFirmantes();
+        $acta->load('inmuebles');
 
         $rolesFirmantes = Rol::query()
             ->orderBy('nombre_rol')
@@ -161,6 +180,15 @@ class ActaController extends Controller
                 ]),
             'usuariosFirmantes' => $usuariosFirmantes,
             'rolesFirmantes' => $rolesFirmantes,
+            'rolesFirmantesIniciales' => old(
+                'roles_firmantes',
+                collect($acta->firmantesParaMostrar())
+                    ->pluck('rol_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all()
+            ),
         ]);
     }
 
@@ -169,11 +197,6 @@ class ActaController extends Controller
         $data = $this->validarActa($request, $acta);
 
         $this->actaService->actualizar($acta, $data);
-        $archivos = $this->guardarArchivos($request->file('archivos', []), $acta->id);
-        if ($archivos !== []) {
-            $acta->archivos = array_merge($acta->archivos ?? [], $archivos);
-            $acta->save();
-        }
 
         return redirect()
             ->route('actas.index')
@@ -226,8 +249,6 @@ class ActaController extends Controller
             'objetivo' => ['nullable', 'string'],
             'desarrollo' => ['nullable', 'string'],
             'conclusiones' => ['nullable', 'string'],
-            'archivos' => ['nullable', 'array', 'max:10'],
-            'archivos.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:10240'],
             'estado' => [
                 'required',
                 Rule::in([
@@ -242,6 +263,13 @@ class ActaController extends Controller
                 'nullable',
                 'required_if:tipo_acta,devolucion',
                 'exists:inmuebles,id_inmueble'
+            ],
+            'inmuebles' => ['nullable', 'array'],
+            'inmuebles.*' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:inmuebles,id_inmueble',
             ],
             'productos' => [
                 'exclude_unless:tipo_acta,entrega,inventario',
@@ -264,7 +292,7 @@ class ActaController extends Controller
                     }
                 }),
             ],
-            'productos.*.cantidad' => ['required', 'numeric', 'gt:0'],
+            'productos.*.cantidad' => ['required', 'integer', 'min:1'],
             'productos.*.observaciones' => ['nullable', 'string', 'max:500'],
             'roles_firmantes' => ['nullable', 'array'],
             'roles_firmantes.*' => [
@@ -275,33 +303,7 @@ class ActaController extends Controller
             ],
         ]);
 
-        unset($data['archivos']);
-
         return $data;
-    }
-
-    /**
-     * @param array<int, UploadedFile> $archivos
-     * @return array<int, array{path: string, name: string, mime: string}>
-     */
-    private function guardarArchivos(array $archivos, int $acta): array
-    {
-        $adjuntos = [];
-
-        foreach ($archivos as $archivo) {
-            $path = $archivo->store("actas/{$acta}/archivos", 'local');
-            if ($path === false) {
-                throw new RuntimeException('No se pudo guardar uno de los archivos del acta.');
-            }
-
-            $adjuntos[] = [
-                'path' => $path,
-                'name' => $archivo->getClientOriginalName(),
-                'mime' => $archivo->getMimeType(),
-            ];
-        }
-
-        return $adjuntos;
     }
 
     private function usuariosFirmantes()

@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Notificacion;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\RolUsuarioService;
+use App\Support\ListSearch;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,27 +49,96 @@ class UsuarioController extends Controller
         abort_unless($this->esAdministrador(), 403);
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        if ($this->esAdministrador()) {
-            $usuarios = Usuario::with(['rol', 'roles'])->paginate(15);
+        $puedeFiltrar = $this->esAdministrador();
+        $filtros = [];
+        $roles = collect();
+        $consulta = Usuario::with(['rol', 'roles']);
+
+        if ($puedeFiltrar) {
+            $filtros = $request->validate([
+                'buscar' => ['nullable', 'string', 'max:100'],
+                'buscar_por' => ['nullable', 'string', 'max:50'],
+                'rol' => ['nullable', 'integer', 'exists:roles,id_rol'],
+                'estado' => ['nullable', Rule::in(['activo', 'inactivo'])],
+            ]);
+
+            $roles = Rol::query()->orderBy('nombre_rol')->get();
+
+            if (filled($filtros['buscar'] ?? null)) {
+                ListSearch::apply($consulta, $filtros, [
+                    'nombre' => 'nombre',
+                    'apellido' => 'apellido',
+                    'correo' => 'correo',
+                    'documento' => 'documento',
+                ]);
+            }
+
+            if (filled($filtros['rol'] ?? null)) {
+                $rolSeleccionado = $roles->firstWhere('id_rol', (int) $filtros['rol']);
+
+                if ($rolSeleccionado) {
+                    $nombreRol = mb_strtolower(trim($rolSeleccionado->nombre_rol));
+                    $consulta->where(function ($query) use ($rolSeleccionado, $nombreRol): void {
+                        $query->where('id_rol', $rolSeleccionado->id_rol)
+                            ->orWhereHas('roles', fn ($rolesPermisos) => $rolesPermisos
+                                ->where('guard_name', 'web')
+                                ->whereRaw('LOWER(TRIM(name)) = ?', [$nombreRol]));
+                    });
+                }
+            }
+
+            if (filled($filtros['estado'] ?? null)) {
+                $consulta->where('activo', $filtros['estado'] === 'activo');
+            }
         } else {
-            $usuarios = Usuario::with(['rol', 'roles'])
-                ->where('id', auth()->id())
-                ->paginate(15);
+            $consulta->where('id', auth()->id());
         }
 
-        return view('usuario.index', compact('usuarios'));
+        if ($request->has('draw')) {
+            return DataTableResponse::make($consulta, $request,
+                ['id', 'nombre', 'apellido', 'correo', 'documento'],
+                ['id', 'nombre', 'correo', 'id_rol', 'activo'],
+                function (Usuario $usuario): array {
+                    $user = auth()->user();
+                    $rolesUsuario = $usuario->roles->pluck('name')->filter()->values();
+                    if ($rolesUsuario->isEmpty() && $usuario->rol) {
+                        $rolesUsuario->push($usuario->rol->nombre_rol);
+                    }
+                    $actions = '<div class="flex justify-end gap-2">';
+                    if ($user?->can('ver usuarios')) {
+                        $actions .= DataTableActions::link(route('usuarios.show', $usuario->id), 'eye', 'Ver usuario');
+                    }
+                    if ($user?->can('editar usuarios')) {
+                        $actions .= DataTableActions::link(route('usuarios.edit', $usuario->id), 'pencil', 'Editar usuario');
+                    }
+                    if ($user?->can('eliminar usuarios')) {
+                        $actions .= DataTableActions::delete(route('usuarios.destroy', $usuario->id), 'Eliminar usuario', '¿Deseas eliminar este usuario?');
+                    }
+                    return [$usuario->id, e(trim($usuario->nombre.' '.$usuario->apellido)), e($usuario->correo), e($rolesUsuario->join(', ') ?: 'Sin rol asignado'), $usuario->activo ? 'Activo' : 'Inactivo', $actions.'</div>'];
+                }
+            );
+        }
+
+
+        $usuarios = $consulta->paginate(15)->withQueryString();
+        $hayFiltros = collect($filtros)->except('buscar_por')->contains(fn ($valor): bool => filled($valor));
+
+        return view('usuario.index', compact(
+            'usuarios',
+            'roles',
+            'filtros',
+            'puedeFiltrar',
+            'hayFiltros'
+        ));
     }
 
     public function create()
     {
         $this->autorizarAdministrador();
 
-        $roles = Rol::query()
-            ->whereRaw('LOWER(TRIM(nombre_rol)) NOT IN (?, ?, ?)', ['administrador', 'pendiente', 'secretaria'])
-            ->orderBy('nombre_rol')
-            ->get();
+        $roles = app(RolUsuarioService::class)->rolesDisponibles();
 
         return view('usuario.create', [
             'roles' => $roles,
@@ -78,6 +151,9 @@ class UsuarioController extends Controller
     public function store(Request $request)
     {
         $this->autorizarAdministrador();
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
 
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
@@ -148,6 +224,8 @@ class UsuarioController extends Controller
         }
 
         DB::transaction(function () use ($validated, $rolesSeleccionados): void {
+            app(RolUsuarioService::class)->validarDisponibilidad($rolesSeleccionados);
+
             $usuario = Usuario::create($validated);
             $this->sincronizarRoles($usuario, $rolesSeleccionados);
         });
@@ -188,16 +266,13 @@ class UsuarioController extends Controller
         $usuario = Usuario::with('roles')->findOrFail($id);
 
         if ($this->esAdministrador()) {
-            $roles = Rol::query()
-                ->whereRaw('LOWER(TRIM(nombre_rol)) NOT IN (?, ?, ?)', ['administrador', 'pendiente', 'secretaria'])
-                ->orderBy('nombre_rol')
-                ->get();
-
-            if ($usuario->esAdministrador() && $usuario->rol) {
-                $roles->prepend($usuario->rol);
-            }
+            $roles = app(RolUsuarioService::class)->rolesDisponibles((int) $usuario->id);
         } else {
             $roles = collect();
+        }
+
+        if ($usuario->rol && ! $roles->contains('id_rol', $usuario->id_rol)) {
+            $roles->prepend($usuario->rol);
         }
 
         $nombresRolesAsignados = $usuario->roles
@@ -223,6 +298,9 @@ class UsuarioController extends Controller
     public function update(Request $request, $id)
     {
         $this->autorizarUsuario($id);
+        $request->merge([
+            'correo' => Usuario::normalizarCorreo($request->input('correo')),
+        ]);
 
         $usuario = Usuario::findOrFail($id);
 
@@ -273,7 +351,7 @@ class UsuarioController extends Controller
 
             if (! $usuario->esAdministrador()) {
                 $validatedRoles = $request->validate([
-                    'roles' => ['required', 'array', 'min:1'],
+                    'roles' => ['nullable', 'array', 'min:1'],
                     'roles.*' => [
                         'integer',
                         'distinct',
@@ -348,6 +426,13 @@ class UsuarioController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($usuario->id);
 
+            if ($rolesSeleccionados !== null) {
+                app(RolUsuarioService::class)->validarDisponibilidad(
+                    $rolesSeleccionados,
+                    (int) $usuarioBloqueado->id
+                );
+            }
+
             if (
                 $usuarioBloqueado->esAdministrador() &&
                 $usuarioBloqueado->activo &&
@@ -383,7 +468,7 @@ class UsuarioController extends Controller
         }
 
         return redirect()
-            ->route('usuarios.show', $usuario->id)
+            ->route('usuarios.index')
             ->with('success', 'Perfil actualizado correctamente.');
     }
 

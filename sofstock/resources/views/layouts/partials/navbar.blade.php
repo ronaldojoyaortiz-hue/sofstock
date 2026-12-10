@@ -1,4 +1,4 @@
-<header class="fixed inset-x-0 top-0 z-50 border-b border-slate-700 bg-slate-800 text-white shadow-sm">
+<header class="fixed inset-x-0 top-0 z-[99999] border-b border-slate-700 bg-slate-800 text-white shadow-sm">
     <div class="flex min-h-16 flex-nowrap items-center justify-between gap-2 px-3 sm:gap-4">
 
         <div class="-ml-3 flex h-16 w-[266px] shrink-0 items-center gap-2 bg-slate-900 px-3">
@@ -78,8 +78,17 @@
                     x-transition
                     class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-slate-100 overflow-hidden"
                 >
-                    <div class="px-4 py-3 border-b border-slate-100 font-semibold text-sm text-slate-700">
-                        Notificaciones
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                        <span class="font-semibold text-sm text-slate-700">Notificaciones</span>
+                        @if ($noLeidas > 0)
+                            <form method="POST" action="{{ route('notificaciones.leidas-todas') }}">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="text-xs font-semibold text-primary-700 hover:text-primary-900 focus:outline-none focus:underline">
+                                    Marcar todo como leído
+                                </button>
+                            </form>
+                        @endif
                     </div>
 
                     @php

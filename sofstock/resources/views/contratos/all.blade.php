@@ -14,9 +14,44 @@
         </div>
     </div>
 
+    <x-list-filters :action="route('contratos.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$contratos->total()" search-placeholder="Buscar contratos...">
+        <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'numero' => 'Número', 'contraparte' => 'Contraparte', 'documento' => 'Documento', 'inmueble_codigo' => 'Código del inmueble', 'direccion' => 'Dirección', 'ciudad' => 'Ciudad'] as $value => $label)
+                <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? 'todos') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <select name="inmueble" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los inmuebles</option>
+            @foreach ($inmuebles as $inmueble)
+                <option value="{{ $inmueble->id_inmueble }}" @selected(($filtros['inmueble'] ?? '') == $inmueble->id_inmueble)>{{ $inmueble->codigo }}</option>
+            @endforeach
+        </select>
+        <select name="tipo" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los tipos</option>
+            @foreach (['Arrendamiento', 'Compraventa', 'Administración', 'Otro'] as $tipo)
+                <option value="{{ $tipo }}" @selected(($filtros['tipo'] ?? '') === $tipo)>{{ $tipo }}</option>
+            @endforeach
+        </select>
+        <select name="estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los estados</option>
+            @foreach (['Vigente', 'Finalizado', 'Cancelado'] as $estado)
+                <option value="{{ $estado }}" @selected(($filtros['estado'] ?? '') === $estado)>{{ $estado }}</option>
+            @endforeach
+        </select>
+        <label class="list-filter-date">Desde<input type="date" name="desde" value="{{ $filtros['desde'] ?? '' }}" aria-label="Desde"></label>
+        <label class="list-filter-date">Hasta<input type="date" name="hasta" value="{{ $filtros['hasta'] ?? '' }}" aria-label="Hasta"></label>
+    </x-list-filters>
+
     <x-card :padding="false">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+<div class="overflow-x-auto">
+            <table data-datatable data-ajax-url="{{ route('contratos.index') }}"
+                class="min-w-full divide-y divide-slate-100 text-sm"
+
+
+
+
+
+            >
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                         <th class="px-5 py-3.5 font-semibold">Número</th>
@@ -41,7 +76,7 @@
                                 <span class="text-xs text-slate-500">{{ $contrato->inmueble_direccion }}, {{ $contrato->inmueble_ciudad }}</span>
                             </td>
                             <td class="px-5 py-4">{{ $contrato->tipo_contrato }}</td>
-                            <td class="px-5 py-4">{{ $contrato->contraparte }}</td>
+                            <td class="px-5 py-4">{{ $contrato->nombre_contraparte }}</td>
                             <td class="px-5 py-4">
                                 {{ $contrato->fecha_inicio->format('d/m/Y') }}
                                 – {{ $contrato->fecha_fin?->format('d/m/Y') ?? 'Abierto' }}
@@ -55,29 +90,18 @@
                                 <a
                                     class="inline-flex rounded-md bg-slate-100 p-2 text-slate-700 hover:bg-slate-200 hover:text-slate-900"
                                     href="{{ route('inmuebles.contratos.show', [$contrato->id_inmueble, $contrato->id_contrato]) }}"
-                                    title="Ver contrato"
-                                    aria-label="Ver contrato"
+                                    title="Ver detalle del contrato"
+                                    aria-label="Ver detalle del contrato"
                                 >
                                     <span class="block h-5 w-5" aria-hidden="true">@include('layouts.partials.icons', ['icon' => 'eye'])</span>
                                 </a>
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="8" class="px-5 py-12 text-center text-slate-500">
-                                Todavía no hay contratos registrados.
-                                <a href="{{ route('inmuebles.index') }}" class="font-medium text-primary-600 hover:text-primary-800">
-                                    Ver inmuebles
-                                </a>
-                            </td>
-                        </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
 
-        @if ($contratos->hasPages())
-            <div class="border-t border-slate-100 px-5 py-4">{{ $contratos->links() }}</div>
-        @endif
     </x-card>
 @endsection

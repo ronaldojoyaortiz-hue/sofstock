@@ -64,6 +64,15 @@ class NotificacionController extends Controller
             ->with('success', 'La notificación se eliminó de tu cuenta.');
     }
 
+    public function marcarTodasLeidas(Request $request): RedirectResponse
+    {
+        $cantidad = $this->notificaciones->marcarTodasComoLeidas($request->user());
+
+        return back()->with('success', $cantidad > 0
+            ? 'Todas tus notificaciones se marcaron como leídas.'
+            : 'No tienes notificaciones pendientes por leer.');
+    }
+
     public function marcarLeida(Request $request, Notificacion $notificacion): RedirectResponse
     {
         abort_unless(

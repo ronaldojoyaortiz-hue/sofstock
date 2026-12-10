@@ -18,18 +18,39 @@
         </p>
     </div>
 
+    @can('crear categorias')
     <x-button href="{{ route('categorias.create') }}">
         Nueva categoría
     </x-button>
+    @endcan
 
 </div>
 
 
+<x-list-filters :action="route('categorias.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$categorias->total()" search-placeholder="Buscar categorías...">
+    <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'nombre' => 'Nombre', 'descripcion' => 'Descripción'] as $value => $label)
+            <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? 'todos') === $value)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <select name="estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <option value="">Todos los estados</option>
+        <option value="activa" @selected(($filtros['estado'] ?? '') === 'activa')>Activa</option>
+        <option value="inactiva" @selected(($filtros['estado'] ?? '') === 'inactiva')>Inactiva</option>
+    </select>
+</x-list-filters>
+
 <x-card :padding="false">
+<div class="overflow-x-auto">
 
-    <div class="overflow-x-auto">
+        <table data-datatable data-ajax-url="{{ route('categorias.index') }}"
+            class="min-w-full divide-y divide-slate-100 text-sm"
 
-        <table class="min-w-full divide-y divide-slate-100 text-sm">
+
+
+
+
+        >
 
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
 
@@ -62,7 +83,7 @@
 
             <tbody class="divide-y divide-slate-100 bg-white text-slate-600">
 
-                @forelse ($categorias as $categoria)
+                @foreach ($categorias as $categoria)
 
                     <tr class="hover:bg-slate-50/70">
 
@@ -100,6 +121,7 @@
                             <div class="flex justify-end items-center gap-2">
 
                                 <!-- Editar -->
+                                @can('editar categorias')
                                 <a href="{{ route('categorias.edit', $categoria->id_categoria) }}"
                                     class="text-blue-600 hover:text-blue-900 p-1"
                                     title="Editar">
@@ -118,9 +140,11 @@
                                     </svg>
 
                                 </a>
+                                @endcan
 
 
                                 <!-- Eliminar -->
+                                @can('eliminar categorias')
                                 <form action="{{ route('categorias.destroy', $categoria->id_categoria) }}"
                                     method="POST"
                                     onsubmit="return confirm('¿Estás seguro de eliminar esta categoría?');">
@@ -149,34 +173,21 @@
                                     </button>
 
                                 </form>
+                                @endcan
 
                             </div>
 
                         </td>
 
                     </tr>
-
-
-                @empty
-
-                    <tr>
-
-                        <td colspan="5"
-                            class="px-5 py-12 text-center text-slate-500">
-
-                            No hay categorías registradas.
-
-                        </td>
-
-                    </tr>
-
-                @endforelse
+                @endforeach
 
             </tbody>
 
         </table>
 
     </div>
+
 
 </x-card>
 

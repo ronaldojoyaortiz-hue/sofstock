@@ -33,3 +33,4 @@ class ProductoRepository
         return Producto::destroy($id);
     }
 }
+

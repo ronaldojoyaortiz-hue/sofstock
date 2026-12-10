@@ -27,6 +27,58 @@
         </div>
     </x-card>
 
+    <section class="mt-6 grid gap-6 lg:grid-cols-2">
+        <x-card>
+            <h2 class="text-lg font-semibold text-slate-800">Espacios del inmueble</h2>
+            <p class="mt-1 text-sm text-slate-500">Registra áreas del establecimiento; todas comparten el mismo inmueble y contrato.</p>
+            <ul class="mt-4 divide-y divide-slate-100">
+                @forelse ($inmobiliario->espacios as $espacio)
+                    <li class="py-3">
+                        <p class="font-medium text-slate-800">{{ $espacio->nombre }}</p>
+                        @if ($espacio->descripcion)
+                            <p class="text-sm text-slate-500">{{ $espacio->descripcion }}</p>
+                        @endif
+                    </li>
+                @empty
+                    <li class="py-3 text-sm text-slate-500">Aún no se han registrado espacios.</li>
+                @endforelse
+            </ul>
+            @if (auth()->user()?->esAdministrador() || auth()->user()?->can('crear inmuebles'))
+                <form action="{{ route('inmuebles.espacios.store', $inmobiliario->id_inmueble) }}" method="POST" class="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                    @csrf
+                    <div>
+                        <label for="espacio_nombre" class="mb-1 block text-sm font-medium text-slate-700">Agregar espacio</label>
+                        <input id="espacio_nombre" name="nombre" maxlength="100" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Panadería, cocina, baño...">
+                    </div>
+                    <div>
+                        <label for="espacio_descripcion" class="mb-1 block text-sm font-medium text-slate-700">Descripción (opcional)</label>
+                        <textarea id="espacio_descripcion" name="descripcion" rows="2" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+                    </div>
+                    <x-button type="submit">Guardar espacio</x-button>
+                </form>
+            @endif
+        </x-card>
+
+        @if (auth()->user()?->esAdministrador() || auth()->user()?->can('ver contratos'))
+            <x-card>
+                <h2 class="text-lg font-semibold text-slate-800">Contratos de arrendamiento</h2>
+                <ul class="mt-4 divide-y divide-slate-100">
+                    @forelse ($inmobiliario->contratos->where('tipo_contrato', 'Arrendamiento') as $contrato)
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div>
+                                <p class="font-medium text-slate-800">{{ $contrato->numero_contrato }}</p>
+                                <p class="text-sm text-slate-500">{{ $contrato->nombre_contraparte }} · {{ $contrato->estado }}</p>
+                            </div>
+                            <x-button variant="secondary" href="{{ route('inmuebles.contratos.inventario.index', [$inmobiliario->id_inmueble, $contrato->id_contrato]) }}">Inventario</x-button>
+                        </li>
+                    @empty
+                        <li class="py-3 text-sm text-slate-500">No hay contratos de arrendamiento para este inmueble.</li>
+                    @endforelse
+                </ul>
+            </x-card>
+        @endif
+    </section>
+
     @if ($inmobiliario->archivos)
         <x-card class="mt-6">
             <h2 class="text-xl font-bold text-slate-800">Archivos del inmueble</h2>

@@ -839,6 +839,7 @@ class ConsultasSistemaService
             is_numeric($valor)
             && in_array($campo, [
                 'precio_base',
+                'precio_compra',
                 'precio_unitario',
                 'total',
                 'subtotal',
@@ -904,7 +905,8 @@ class ConsultasSistemaService
             'stock_actual' => 'Existencias actuales',
             'stock_minimo' => 'Existencias mínimas',
             'unidad_base' => 'Unidad de medida',
-            'precio_base' => 'Precio base',
+            'precio_base' => 'Precio de venta',
+            'precio_compra' => 'Precio de compra',
             'precio_unitario' => 'Precio unitario',
             'cantidad' => 'Cantidad',
             'total' => 'Total final',
@@ -1011,8 +1013,11 @@ class ConsultasSistemaService
 
     private function puedeConsultar(Usuario $usuario, string $modulo): bool
     {
+        $modulosTiendaNueva = ['productos'];
+
         return $usuario->esAdministrador()
-            || ($usuario->can("acceder {$modulo}")
+            || ((! in_array($modulo, $modulosTiendaNueva, true) || $usuario->can('acceder tienda_nueva'))
+                && $usuario->can("acceder {$modulo}")
                 && $usuario->can("ver {$modulo}")
                 && $usuario->can("consultar {$modulo}"));
     }

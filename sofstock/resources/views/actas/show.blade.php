@@ -30,7 +30,7 @@
             @endif
             <a href="{{ route('actas.pdf', $acta) }}"
                class="rounded-lg bg-red-700 px-4 py-2 text-white hover:bg-red-800">
-                Descargar acta en PDF
+                Ver detalle del acta
             </a>
             <a href="{{ route('actas.index') }}"
                class="rounded-lg border border-gray-300 px-4 py-2 text-gray-700">
@@ -126,21 +126,22 @@
                     </p>
                 </div>
             @endif
+            @if($acta->inmuebles->isNotEmpty())
+                <div class="sm:col-span-2">
+                    <p class="text-sm text-gray-500">Inmuebles relacionados</p>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        @foreach($acta->inmuebles as $inmuebleRelacionado)
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
+                                {{ $inmuebleRelacionado->codigo }} · {{ $inmuebleRelacionado->direccion }}, {{ $inmuebleRelacionado->ciudad }}
+                            </span>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
         </div>
 
         <hr>
-
-        @if($acta->archivos)
-            <div>
-                <h3 class="mb-2 font-semibold text-gray-800">Documentos adjuntos</h3>
-                <ul class="space-y-1 text-sm">
-                    @foreach($acta->archivos as $indice => $archivo)
-                        <li><a class="text-blue-700 hover:underline" href="{{ route('actas.archivos.show', [$acta, $indice]) }}" target="_blank" rel="noopener">{{ $archivo['name'] }}</a></li>
-                    @endforeach
-                </ul>
-            </div>
-            <hr>
-        @endif
 
         @if(count($acta->productos))
             <div>
@@ -158,7 +159,7 @@
                             @foreach($acta->productos as $producto)
                                 <tr>
                                     <td class="px-3 py-2">{{ $producto['nombre'] }}</td>
-                                    <td class="px-3 py-2">{{ $producto['cantidad'] }}</td>
+                                    <td class="px-3 py-2">{{ number_format((int) ($producto['cantidad'] ?? 0), 0, ',', '.') }}</td>
                                     <td class="px-3 py-2">{{ $producto['observaciones'] ?: '—' }}</td>
                                 </tr>
                             @endforeach

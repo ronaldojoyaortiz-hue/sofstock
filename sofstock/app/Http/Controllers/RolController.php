@@ -65,6 +65,11 @@ class RolController extends Controller
                 ->with('error', 'El rol administrador está protegido y no se puede eliminar.');
         }
 
+        if ($rol->usuarios()->exists()) {
+            return redirect()->route('roles.index')
+                ->with('error', 'No se puede eliminar este rol porque tiene usuarios asignados. Cambia primero el rol de esos usuarios.');
+        }
+
         $rol->delete();
 
         return redirect()->route('roles.index')

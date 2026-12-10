@@ -170,6 +170,41 @@ class ActaRelacionesTest extends TestCase
         ]);
     }
 
+    public function test_editar_reemplaza_los_firmantes_segun_los_roles_seleccionados(): void
+    {
+        $usuario = $this->crearUsuario();
+        $rolUnoId = DB::table('roles')->insertGetId(['nombre_rol' => 'rol uno']);
+        $rolDosId = DB::table('roles')->insertGetId(['nombre_rol' => 'rol dos']);
+        $firmanteUno = $this->crearUsuarioEnRol($rolUnoId, 'Ana', 'Pérez');
+        $firmanteDos = $this->crearUsuarioEnRol($rolDosId, 'Luis', 'Ruiz');
+        Auth::login($usuario);
+
+        $acta = app(ActaService::class)->registrar([
+            'codigo' => 'ACTA-CAMBIO-FIRMANTES',
+            'tipo_acta' => 'asamblea',
+            'fecha' => '2026-11-04',
+            'titulo' => 'Acta con firmantes iniciales',
+            'estado' => 'borrador',
+            'roles_firmantes' => [$rolUnoId],
+            'productos' => [],
+        ]);
+
+        app(ActaService::class)->actualizar($acta, [
+            'codigo' => $acta->codigo,
+            'tipo_acta' => 'asamblea',
+            'fecha' => '2026-11-05',
+            'titulo' => 'Acta con firmantes reemplazados',
+            'estado' => 'borrador',
+            'roles_firmantes' => [$rolDosId],
+            'productos' => [],
+        ]);
+
+        $actualizada = $acta->fresh();
+        $this->assertSame($firmanteDos->id, $actualizada->firmante_1_usuario_id);
+        $this->assertSame('Luis Ruiz', $actualizada->firmante_1_nombre);
+        $this->assertSame([$firmanteDos->id], array_column($actualizada->firmantes, 'usuario_id'));
+    }
+
     public function test_editar_preserva_los_nombres_legacy_de_firmantes_sin_asignar_usuarios(): void
     {
         $usuario = $this->crearUsuario();

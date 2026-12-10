@@ -7,6 +7,7 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class NotificacionRepository
 {
@@ -70,6 +71,17 @@ class NotificacionRepository
         );
 
         return true;
+    }
+
+    public function marcarTodasComoLeidas(Usuario $usuario): int
+    {
+        $ahora = now();
+
+        return DB::table('notificacion_usuario')
+            ->where('id_usuario', $usuario->getKey())
+            ->whereNull('leida_at')
+            ->whereNull('oculta_at')
+            ->update(['leida_at' => $ahora, 'updated_at' => $ahora]);
     }
 
     public function marcarComoLeida(Usuario $usuario, Notificacion $notificacion): bool

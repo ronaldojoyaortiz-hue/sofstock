@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Auditoria;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,13 @@ class AuditoriaRepository
      */
     public function listar(array $filtros, int $usuarioId): LengthAwarePaginator
     {
+        return $this->consulta($filtros, $usuarioId)
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    public function consulta(array $filtros, int $usuarioId): Builder
+    {
         $consulta = Auditoria::with('usuario')
             ->whereNotExists(function ($query) use ($usuarioId): void {
                 $query->selectRaw('1')
@@ -49,6 +57,39 @@ class AuditoriaRepository
                     ->where('descripcion', 'like', 'DELETE auditorias.destroy-selected respondió HTTP %');
             })
             ->orderByDesc('created_at');
+
+        $buscar = trim((string) ($filtros['buscar'] ?? ''));
+        if ($buscar !== '') {
+            $buscarPor = $filtros['buscar_por'] ?? 'todos';
+            $campos = [
+                'usuario' => null,
+                'accion' => 'accion',
+                'modulo' => 'modulo',
+                'descripcion' => 'descripcion',
+                'id' => 'id_auditoria',
+            ];
+
+            if ($buscarPor === 'usuario') {
+                $consulta->whereHas('usuario', function ($query) use ($buscar): void {
+                    $query->where('nombre', 'like', '%'.$buscar.'%')
+                        ->orWhere('apellido', 'like', '%'.$buscar.'%');
+                });
+            } elseif ($buscarPor === 'todos') {
+                $consulta->where(function ($query) use ($buscar): void {
+                    $query->where('accion', 'like', '%'.$buscar.'%')
+                        ->orWhere('modulo', 'like', '%'.$buscar.'%')
+                        ->orWhere('descripcion', 'like', '%'.$buscar.'%')
+                        ->orWhereHas('usuario', function ($usuarioQuery) use ($buscar): void {
+                            $usuarioQuery->where('nombre', 'like', '%'.$buscar.'%')
+                                ->orWhere('apellido', 'like', '%'.$buscar.'%');
+                        });
+                });
+            } elseif (isset($campos[$buscarPor]) && $campos[$buscarPor] !== null) {
+                $consulta->where($campos[$buscarPor], 'like', '%'.$buscar.'%');
+            } elseif ($buscarPor === 'id' && ctype_digit($buscar)) {
+                $consulta->whereKey((int) $buscar);
+            }
+        }
 
         if (!empty($filtros['usuario'])) {
             $consulta->where(
@@ -87,7 +128,7 @@ class AuditoriaRepository
             );
         }
 
-        return $consulta->paginate(15)->withQueryString();
+        return $consulta;
     }
 
     public function ocultarParaUsuario(int $auditoriaId, int $usuarioId): void

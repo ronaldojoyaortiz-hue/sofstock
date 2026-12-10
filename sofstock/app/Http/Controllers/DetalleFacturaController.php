@@ -14,6 +14,11 @@ class DetalleFacturaController extends Controller
     {
     }
 
+    public function index(): RedirectResponse
+    {
+        return redirect()->route('facturas.index');
+    }
+
     public function create(): View
     {
         return view('detallefacturas.create', [
@@ -25,7 +30,11 @@ class DetalleFacturaController extends Controller
     {
         $factura = $this->facturaService->guardar($request->validated());
 
-        return redirect()->route('facturas.show', $factura->id_factura)
+        $redirect = $request->boolean('imprimir')
+            ? redirect()->route('facturas.pdf', $factura->id_factura)
+            : redirect()->route('facturas.index');
+
+        return $redirect
             ->with('success', 'Factura creada correctamente.');
     }
 
@@ -53,7 +62,7 @@ class DetalleFacturaController extends Controller
 
         $this->facturaService->actualizar($detallefactura, $request->validated());
 
-        return redirect()->route('facturas.show', $detallefactura->id_factura)
+        return redirect()->route('facturas.index')
             ->with('success', 'Factura actualizada correctamente.');
     }
 

@@ -33,6 +33,7 @@ class ConsultasRepository
                 'stock_actual',
                 'stock_minimo',
                 'precio_base',
+                'precio_compra',
                 'activo',
                 'fecha_caducidad',
             ])

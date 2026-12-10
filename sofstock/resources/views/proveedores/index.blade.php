@@ -15,26 +15,39 @@
             </p>
         </div>
 
+        @can('crear proveedores')
         <a href="{{ route('proveedores.create') }}"
            class="inline-flex items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-700">
             Nuevo proveedor
         </a>
+        @endcan
     </div>
 
 
+    <x-list-filters :action="route('proveedores.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$proveedores->total()" search-placeholder="Buscar proveedores...">
+        <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'razon_social' => 'Razón social', 'nit' => 'NIT', 'contacto' => 'Contacto', 'correo' => 'Correo', 'telefono' => 'Teléfono', 'direccion' => 'Dirección'] as $value => $label)
+                <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? 'todos') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <select name="estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los estados</option>
+            <option value="activo" @selected(($filtros['estado'] ?? '') === 'activo')>Activo</option>
+            <option value="inactivo" @selected(($filtros['estado'] ?? '') === 'inactivo')>Inactivo</option>
+        </select>
+    </x-list-filters>
+
     <x-card>
+<div class="overflow-x-auto">
 
-        @if ($proveedores->isEmpty())
+                <table data-datatable data-ajax-url="{{ route('proveedores.index') }}"
+                    class="w-full text-base text-left text-slate-600"
 
-            <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
-                No hay proveedores registrados aún.
-            </div>
 
-        @else
 
-            <div class="overflow-x-auto">
 
-                <table class="w-full text-base text-left text-slate-600">
+
+                >
 
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50">
@@ -45,22 +58,6 @@
 
                             <th class="px-5 py-4 font-semibold text-slate-800">
                                 NIT
-                            </th>
-
-                            <th class="px-5 py-4 font-semibold text-slate-800">
-                                Contacto
-                            </th>
-
-                            <th class="px-5 py-4 font-semibold text-slate-800">
-                                Correo
-                            </th>
-
-                            <th class="px-5 py-4 font-semibold text-slate-800">
-                                Teléfono
-                            </th>
-
-                            <th class="px-5 py-4 font-semibold text-slate-800">
-                                Dirección
                             </th>
 
                             <th class="px-5 py-4 font-semibold text-slate-800">
@@ -90,33 +87,9 @@
                                     {{ $proveedor->nit ?? '-' }}
                                 </td>
 
-
-                                <td class="px-5 py-4">
-                                    {{ $proveedor->contacto_nombre ?? '-' }}
-                                </td>
-
-
-                                <td class="px-5 py-4">
-                                    {{ $proveedor->correo ?? '-' }}
-                                </td>
-
-
-                                <td class="px-5 py-4">
-                                    {{ $proveedor->telefono ?? '-' }}
-                                </td>
-
-
-                                <td class="px-5 py-4">
-                                    {{ $proveedor->direccion ?? '-' }}
-                                </td>
-
-
                                 <td class="px-5 py-4">
 
-                                    <span class="inline-flex rounded-full px-3 py-1.5 text-sm font-medium
-                                        {{ $proveedor->activo
-                                            ? 'bg-emerald-100 text-emerald-700'
-                                            : 'bg-slate-200 text-slate-600' }}">
+                                    <span class="inline-flex rounded-full px-3 py-1.5 text-sm font-medium {{ $proveedor->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
 
                                         {{ $proveedor->activo ? 'Activo' : 'Inactivo' }}
 
@@ -129,32 +102,28 @@
 
                                     <div class="flex justify-end gap-3">
 
-                                        {{-- Editar --}}
-
-                                        <a href="{{ route('proveedores.edit', $proveedor->id_proveedor) }}"
+                                        @can('ver proveedores')
+                                        <a href="{{ route('proveedores.show', $proveedor->id_proveedor) }}"
                                            class="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900"
-                                           title="Editar proveedor"
-                                           aria-label="Editar proveedor">
+                                           title="Ver detalle del proveedor"
+                                           aria-label="Ver detalle del proveedor">
 
                                             <svg class="h-6 w-6"
                                                  fill="none"
                                                  stroke="currentColor"
                                                  viewBox="0 0 24 24"
                                                  aria-hidden="true">
-
-                                                <path stroke-linecap="round"
-                                                      stroke-linejoin="round"
-                                                      stroke-width="2"
-                                                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
-                                                </path>
-
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                                             </svg>
 
                                         </a>
+                                        @endcan
 
 
                                         {{-- Eliminar --}}
 
+                                        @can('eliminar proveedores')
                                         <form action="{{ route('proveedores.destroy', $proveedor->id_proveedor) }}"
                                               method="POST"
                                               onsubmit="return confirm('¿Deseas eliminar este proveedor?')">
@@ -184,6 +153,7 @@
                                             </button>
 
                                         </form>
+                                        @endcan
 
                                     </div>
 
@@ -198,8 +168,6 @@
                 </table>
 
             </div>
-
-        @endif
 
     </x-card>
 

@@ -40,10 +40,12 @@
 
             <x-input name="nombre" label="Nombre" :value="old('nombre')" required />
             <x-input name="marca" label="Marca" :value="old('marca')" />
-            <x-input name="precio_base" label="Precio base" type="number" step="0.01" min="0" :value="old('precio_base', '')" />
-            <x-input name="stock_actual" label="Stock" type="number" step="1" min="0" :value="old('stock_actual')" required />
-            <x-input name="stock_minimo" label="Stock mínimo para alerta" type="number" step="1" min="0" :value="old('stock_minimo', 0)" />
-            <x-input name="fecha_caducidad" label="Fecha de caducidad" type="date" :value="old('fecha_caducidad')" />
+            <x-input name="precio_compra" label="Precio de compra" type="number" step="0.01" min="0" :value="old('precio_compra', '')" required />
+            <x-input name="precio_base" label="Precio de venta" type="number" step="0.01" min="0" :value="old('precio_base', '')" required />
+            <x-input name="cantidad_comprada" label="Cantidad comprada inicial" type="number" step="1" min="0" :value="old('cantidad_comprada', 0)" required />
+            <x-input name="stock_minimo" label="Cantidad mínima para alerta" type="number" step="1" min="0" :value="old('stock_minimo', 0)" />
+            <x-input name="fecha_caducidad" label="Caducidad de esta compra" type="date" :value="old('fecha_caducidad')" />
+            <p class="text-xs text-slate-500 md:col-span-2">La cantidad inicial se registra como una compra y su fecha de caducidad queda asociada a ese lote.</p>
             <div class="min-w-0 md:col-span-2">
                 <label for="descripcion" class="mb-1.5 block text-sm font-medium text-slate-700">Descripción</label>
                 <textarea id="descripcion" name="descripcion" rows="3" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm">{{ old('descripcion') }}</textarea>
@@ -72,8 +74,18 @@
                 @enderror
             </div>
 
+            <div class="md:col-span-2">
+                <label class="inline-flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700">
+                    <input type="hidden" name="activo" value="0">
+                    <input type="checkbox" name="activo" value="1"
+                        @checked(old('activo', '1') == '1')
+                        class="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                    Producto activo
+                </label>
+            </div>
+
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end md:col-span-2">
-                <x-button variant="secondary" href="{{ route('productos.index') }}">Volver a productos</x-button>
+                <x-button variant="secondary" href="{{ route('productos.index') }}">Cancelar</x-button>
                 <x-button type="submit">Guardar producto</x-button>
             </div>
         </form>

@@ -6,7 +6,12 @@
 @section('content')
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <a href="{{ route('consultas.index') }}" class="text-sm font-medium text-primary-700 hover:text-primary-900">← Todas las consultas</a>
+            <a href="{{ route('consultas.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Volver a consultas
+            </a>
             <h1 class="mt-2 text-2xl font-bold text-slate-800">{{ $modulo['titulo'] }}</h1>
             <p class="mt-1 text-sm text-slate-500">{{ $modulo['descripcion'] }} Selecciona un criterio y pulsa Buscar para consultar los registros.</p>
         </div>

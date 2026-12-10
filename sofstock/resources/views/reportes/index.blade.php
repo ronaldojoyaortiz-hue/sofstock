@@ -49,7 +49,7 @@
                         <label for="id_producto" class="mb-1 block text-sm font-medium text-slate-700">Producto</label>
                         <select id="id_producto" name="id_producto" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
                             @foreach ($productos as $producto)
-                                <option value="{{ $producto->id }}" @selected(old('id_producto') == $producto->id)>{{ $producto->nombre }} — stock: {{ $producto->stock_actual }} · precio base: {{ $simboloMoneda }}{{ number_format((float) $producto->precio_base, 2, ',', '.') }}</option>
+                                <option value="{{ $producto->id }}" @selected(old('id_producto') == $producto->id)>{{ $producto->nombre }} — stock: {{ number_format((float) $producto->stock_actual, 0, ',', '.') }} · precio base: {{ $simboloMoneda }}{{ number_format((float) $producto->precio_base, 2, ',', '.') }}</option>
                             @endforeach
                         </select>
                         @error('id_producto') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
@@ -78,9 +78,25 @@
         </div>
     @endif
 
+    @if ($reportes instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator)
+        <x-list-filters :action="route('reports.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$reportes->total()" search-placeholder="Buscar por número de reporte..." class="list-filter-reportes">
+            <select name="tipo" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Todos los tipos</option>
+                @foreach (['diario', 'semanal', 'mensual', 'anual', 'personalizado'] as $tipo)
+                    <option value="{{ $tipo }}" @selected(($filtros['tipo'] ?? '') === $tipo)>{{ ucfirst($tipo) }}</option>
+                @endforeach
+            </select>
+            <label class="list-filter-date">Desde<input type="date" name="desde" value="{{ $filtros['desde'] ?? '' }}" aria-label="Desde"></label>
+            <label class="list-filter-date">Hasta<input type="date" name="hasta" value="{{ $filtros['hasta'] ?? '' }}" aria-label="Hasta"></label>
+        </x-list-filters>
+    @endif
+
     <x-card title="Reportes guardados" subtitle="Abre un reporte para consultar el detalle completo." :padding="false">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+<div class="overflow-x-auto">
+            <table data-datatable data-ajax-url="{{ route('reports.index') }}"
+                class="min-w-full divide-y divide-slate-100 text-sm"
+
+            >
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                         <th class="px-5 py-3">ID</th>
@@ -97,7 +113,7 @@
                             <td class="px-5 py-4 capitalize">{{ $reporte->tipo_reporte }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex justify-end gap-3">
-                                    <a href="{{ route('reports.show', $reporte) }}" class="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900" title="Ver reporte" aria-label="Ver reporte {{ $reporte->id }}">
+                                    <a href="{{ route('reports.pdf', $reporte) }}" class="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900" title="Ver detalle del reporte" aria-label="Ver detalle del reporte {{ $reporte->id }}">
                                         <span class="block h-5 w-5">@include('layouts.partials.icons', ['icon' => 'eye'])</span>
                                     </a>
                                     @if ($esAdministrador || $usuario->can('eliminar reportes'))
@@ -112,14 +128,10 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-5 py-12 text-center text-slate-500">Todavía no has generado reportes.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        @if ($reportes instanceof \Illuminate\Contracts\Pagination\Paginator || $reportes instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator)
-            <div class="border-t border-slate-100 px-5 py-4">{{ $reportes->links() }}</div>
-        @endif
     </x-card>
 
     @if ($esAdministrador || $usuario->can('crear reportes'))
@@ -166,7 +178,6 @@
                             <label for="fecha_hasta" class="mb-1 block text-sm font-medium text-slate-700">Hasta</label>
                             <input id="fecha_hasta" name="fecha_hasta" type="date" :required="periodo === 'personalizado'" value="{{ old('fecha_hasta', $fechaPredeterminada) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200">
                         </div>
-                        @endif
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" @click="generarAbierto = false">Cancelar</x-button>
@@ -178,6 +189,7 @@
             @endif
         </div>
     </div>
+    @endif
 </div>
 @endsection
 

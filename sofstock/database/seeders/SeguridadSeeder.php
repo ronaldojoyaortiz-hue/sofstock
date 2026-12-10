@@ -29,10 +29,11 @@ class SeguridadSeeder extends Seeder
             'contratos' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'actas' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'auditorias' => ['acceder', 'ver', 'consultar', 'eliminar'],
-            'reportes' => ['acceder', 'ver', 'consultar', 'crear', 'eliminar'],
+            'reportes' => ['acceder', 'ver', 'consultar', 'crear', 'editar', 'eliminar'],
             'settings' => ['acceder', 'ver', 'editar'],
             'notificaciones' => ['acceder', 'ver', 'crear', 'eliminar'],
             'alertas_stock' => ['acceder', 'ver'],
+            'alertas_caducidad' => ['acceder', 'ver'],
         ];
 
         foreach ($permissionsByModule as $module => $actions) {
@@ -48,6 +49,7 @@ class SeguridadSeeder extends Seeder
 
         DB::table('roles')
             ->select(['id_rol', 'nombre_rol'])
+            ->whereRaw('LOWER(TRIM(nombre_rol)) != ?', ['pendiente'])
             ->orderBy('id_rol')
             ->get()
             ->each(function (object $legacyRole): void {

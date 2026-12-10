@@ -60,3 +60,21 @@ proveedores, usuarios, roles y facturas.
 
 Luego, las demás cuentas solo pueden ser creadas por un administrador desde la
 sección de usuarios. El idioma predeterminado de la aplicación es español.
+
+## Alertas de caducidad
+
+Las alertas de productos que vencen en los próximos 30 días se envían a diario
+a las cuentas activas cuyos roles tengan permisos para ver caducidad y
+notificaciones. En desarrollo puedes ejecutar el planificador con
+`php artisan schedule:work`. En producción, configura el planificador de Laravel
+para ejecutar `php artisan schedule:run` cada minuto.
+
+## Inventario de arrendamientos
+
+Los espacios se registran dentro de un inmueble. Los bienes se registran en un
+inventario asociado al contrato de arrendamiento y pueden clasificarse por
+espacio. Este inventario se almacena separado de `productos`, las compras y las
+facturas de la cooperativa. Al crear un contrato de arrendamiento, el
+administrador vincula la cuenta del arrendatario; esa cuenta solo puede
+consultar sus propios inventarios. Los registros se conservan al finalizar el
+contrato.

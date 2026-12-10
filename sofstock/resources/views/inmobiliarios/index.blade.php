@@ -12,9 +12,36 @@
         <x-button href="{{ route('inmuebles.create') }}">Registrar inmueble</x-button>
     </div>
 
+    <x-list-filters :action="route('inmuebles.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$inmobiliarios->total()" search-placeholder="Buscar inmuebles...">
+        <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'codigo' => 'Código', 'tipo' => 'Tipo', 'direccion' => 'Dirección', 'ciudad' => 'Ciudad'] as $value => $label)
+                <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? 'todos') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <select name="tipo" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los tipos</option>
+            @foreach ($tiposInmueble as $tipo)
+                <option value="{{ $tipo }}" @selected(($filtros['tipo'] ?? '') === $tipo)>{{ $tipo }}</option>
+            @endforeach
+        </select>
+        <select name="estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todos los estados</option>
+            @foreach (['Disponible', 'Ocupado', 'Mantenimiento', 'Inactivo'] as $estado)
+                <option value="{{ $estado }}" @selected(($filtros['estado'] ?? '') === $estado)>{{ $estado }}</option>
+            @endforeach
+        </select>
+    </x-list-filters>
+
     <x-card :padding="false">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+<div class="overflow-x-auto">
+            <table data-datatable data-ajax-url="{{ route('inmuebles.index') }}"
+                class="min-w-full divide-y divide-slate-100 text-sm"
+
+
+
+
+
+            >
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                         <th class="px-5 py-3.5 font-semibold">Código</th>
@@ -26,7 +53,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white text-slate-600">
-                    @forelse ($inmobiliarios as $inmobiliario)
+                    @foreach ($inmobiliarios as $inmobiliario)
                         <tr class="hover:bg-slate-50/70">
                             <td class="whitespace-nowrap px-5 py-4 font-medium text-slate-800">{{ $inmobiliario->codigo }}</td>
                             <td class="px-5 py-4">{{ $inmobiliario->tipo_inmueble }}</td>
@@ -59,16 +86,9 @@
                                 </div>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-5 py-12 text-center text-slate-500">Todavía no hay inmuebles registrados.</td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-        @if ($inmobiliarios->hasPages())
-            <div class="border-t border-slate-100 px-5 py-4">{{ $inmobiliarios->links() }}</div>
-        @endif
     </x-card>
 @endsection

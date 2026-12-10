@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 
 class Permiso
 {
+    private const MODULOS_TIENDA_NUEVA = ['productos', 'categorias', 'proveedores', 'alertas_caducidad'];
+
     private const ACTION_PERMISSIONS = [
         'index' => 'ver',
         'show' => 'ver',
@@ -14,8 +16,6 @@ class Permiso
         'archivo' => 'ver',
         'create' => 'crear',
         'store' => 'crear',
-        'createGlobal' => 'crear',
-        'selectInmueble' => 'crear',
         'edit' => 'editar',
         'update' => 'editar',
         'destroy' => 'eliminar',
@@ -37,10 +37,12 @@ class Permiso
             return $next($request);
         }
 
-        abort_unless(
-            $usuario?->can("acceder {$modulo}"),
-            403
-        );
+        $usuarioTiendaNueva = $usuario?->can('acceder tienda_nueva') ?? false;
+        $tiendaNueva = in_array($modulo, self::MODULOS_TIENDA_NUEVA, true)
+            && $usuarioTiendaNueva;
+        $puedeAccederModulo = $usuario?->can("acceder {$modulo}")
+            || ($tiendaNueva && $metodo === 'index');
+        abort_unless($puedeAccederModulo, 403);
 
         if (
             $modulo === 'usuarios' &&
@@ -64,17 +66,13 @@ class Permiso
 
         abort_if($accion === null, 403);
 
-        abort_unless(
-            $usuario?->can("{$accion} {$modulo}"),
-            403
-        );
+        // Tienda nueva only opens the read-only listing pages. Every other
+        // route and action continues to require its own module permission.
+        $lecturaListadoTiendaNueva = $tiendaNueva
+            && in_array($metodo, ['index'], true)
+            && $accion === 'ver';
 
-        if ($metodo === 'edit') {
-            abort_unless(
-                $usuario?->can("ver {$modulo}"),
-                403
-            );
-        }
+        abort_unless($lecturaListadoTiendaNueva || $usuario?->can("{$accion} {$modulo}"), 403);
 
         return $next($request);
     }

@@ -44,8 +44,7 @@
                     Estado
                 </p>
 
-                <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-sm font-medium
-                    {{ $usuario->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
+                <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-sm font-medium {{ $usuario->activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
                     {{ $usuario->activo ? 'Activo' : 'Inactivo' }}
                 </span>
             </div>

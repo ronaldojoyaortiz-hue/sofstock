@@ -5,7 +5,12 @@
 
 @section('content')
     <div class="mb-6">
-        <a href="{{ route("consultas.{$tipoConsulta}.index", request()->query()) }}" class="text-sm font-medium text-primary-700 hover:text-primary-900">← Volver a {{ mb_strtolower($modulo['titulo']) }}</a>
+        <a href="{{ route("consultas.{$tipoConsulta}.index", request()->query()) }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Volver al listado
+        </a>
         <h1 class="mt-2 text-2xl font-bold text-slate-800">{{ $detalle['titulo'] }}</h1>
     </div>
 

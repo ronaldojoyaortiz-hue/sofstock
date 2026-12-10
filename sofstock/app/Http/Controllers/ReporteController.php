@@ -2,26 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\EgresoMensual;
 use App\Models\CambioPresupuesto;
+use App\Models\EgresoMensual;
 use App\Models\Facturas;
 use App\Models\MermaProducto;
 use App\Models\Producto;
 use App\Models\PresupuestoMensual;
 use App\Models\ReporteGenerado;
+use App\Support\DataTableResponse;
+use App\Support\DataTableActions;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReporteController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'tipo' => ['nullable', Rule::in(['diario', 'semanal', 'mensual', 'anual', 'personalizado'])],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
         $tablasFinancierasListas = Schema::hasTable('presupuestos_mensuales')
             && Schema::hasTable('historial_presupuestos')
             && Schema::hasTable('egresos_mensuales')
@@ -30,14 +43,77 @@ class ReporteController extends Controller
             && Schema::hasTable('mermas_productos')
             && Schema::hasTable('reportes_generados');
 
+        $tieneReportesGenerados = Schema::hasTable('reportes_generados');
+        $reportes = $this->consultaReportes($filtros);
+
+        if ($request->has('draw')) {
+            if (! $reportes instanceof Builder) {
+                return response()->json([
+                    'draw' => max(0, (int) $request->input('draw', 0)),
+                    'recordsTotal' => 0,
+                    'recordsFiltered' => 0,
+                    'data' => [],
+                ]);
+            }
+
+            return DataTableResponse::make($reportes, $request,
+                ['id', 'tipo_reporte'],
+                [0 => 'id', 1 => 'created_at', 2 => 'tipo_reporte'],
+                function (ReporteGenerado $reporte): array {
+                    $usuario = auth()->user();
+                    $actions = '<div class="flex justify-end gap-2">'.DataTableActions::link(route('reports.pdf', $reporte), 'eye', 'Ver reporte');
+                    if ($usuario?->esAdministrador() || $usuario?->can('eliminar reportes')) {
+                        $actions .= DataTableActions::delete(route('reports.destroy', $reporte), 'Eliminar reporte', '¿Eliminar este reporte guardado?');
+                    }
+                    return [$reporte->id, $reporte->created_at?->format('d/m/Y H:i') ?? '', e(ucfirst($reporte->tipo_reporte)), $actions.'</div>'];
+                }
+            );
+        }
+
         return view('reportes.index', [
             'tablasFinancierasListas' => $tablasFinancierasListas,
-            'reportes' => Schema::hasTable('reportes_generados')
-                ? ReporteGenerado::query()->latest()->paginate(10)
-                : collect(),
+            'tieneReportesGenerados' => $tieneReportesGenerados,
+            'reportes' => $reportes instanceof Builder ? $reportes->latest()->paginate(10)->withQueryString() : $reportes,
+            'filtros' => $filtros,
+            'hayFiltros' => collect($filtros)->contains(fn ($valor): bool => filled($valor)),
             'productos' => Producto::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre', 'stock_actual', 'precio_base', 'id_proveedor']),
             'fechaPredeterminada' => now()->toDateString(),
         ]);
+    }
+
+    private function consultaReportes(array $filtros): Builder|Collection
+    {
+        if (! Schema::hasTable('reportes_generados')) {
+            return collect();
+        }
+
+        $consulta = ReporteGenerado::query();
+
+        if (filled($filtros['buscar'] ?? null)) {
+            $id = trim($filtros['buscar']);
+
+            if (! ctype_digit($id)) {
+                throw ValidationException::withMessages([
+                    'buscar' => 'Escribe un número válido para buscar por ID.',
+                ]);
+            }
+
+            $consulta->whereKey((int) $id);
+        }
+
+        if (filled($filtros['tipo'] ?? null)) {
+            $consulta->where('tipo_reporte', $filtros['tipo']);
+        }
+
+        if (filled($filtros['desde'] ?? null)) {
+            $consulta->whereDate('created_at', '>=', $filtros['desde']);
+        }
+
+        if (filled($filtros['hasta'] ?? null)) {
+            $consulta->whereDate('created_at', '<=', $filtros['hasta']);
+        }
+
+        return $consulta;
     }
 
     public function generar(Request $request): RedirectResponse
@@ -60,13 +136,15 @@ class ReporteController extends Controller
             'datos' => $this->datosReporte($rango),
         ]);
 
-        return redirect()->route('reports.show', $reporte)
+        return redirect()->route('reports.pdf', $reporte)
             ->with('success', 'El reporte quedó guardado.');
     }
 
-    public function show(ReporteGenerado $reporte): View
+    public function pdf(ReporteGenerado $reporte): View
     {
-        return view('reportes.show', compact('reporte'));
+        $reporte->loadMissing('usuario');
+
+        return view('reportes.pdf', compact('reporte'));
     }
 
     public function eliminar(ReporteGenerado $reporte): RedirectResponse
@@ -309,10 +387,18 @@ class ReporteController extends Controller
             $producto = Producto::query()->whereKey($datos['id_producto'])->lockForUpdate()->firstOrFail();
             $stockActual = (float) $producto->getRawOriginal('stock_actual');
             $cantidad = (float) $datos['cantidad'];
+            $lotes = $producto->lotes()
+                ->where('cantidad_disponible', '>', 0)
+                ->orderByRaw('fecha_caducidad IS NULL')
+                ->orderBy('fecha_caducidad')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $cantidadDisponibleEnLotes = (float) $lotes->sum('cantidad_disponible');
 
-            if ($cantidad > $stockActual) {
+            if ($cantidad > $stockActual || $cantidad > $cantidadDisponibleEnLotes) {
                 throw ValidationException::withMessages([
-                    'cantidad' => "La cantidad supera el stock disponible ({$stockActual}).",
+                    'cantidad' => "La cantidad supera el disponible registrado ({$cantidadDisponibleEnLotes}).",
                 ]);
             }
 
@@ -323,14 +409,26 @@ class ReporteController extends Controller
                 ]);
             }
 
+            $pendiente = $cantidad;
+            foreach ($lotes as $lote) {
+                if ($pendiente <= 0) {
+                    break;
+                }
+
+                $cantidadLote = min((float) $lote->cantidad_disponible, $pendiente);
+                $lote->decrement('cantidad_disponible', $cantidadLote);
+                MermaProducto::query()->create([
+                    'id_producto' => $producto->getKey(),
+                    'id_lote' => $lote->getKey(),
+                    'fecha' => $datos['fecha'],
+                    'cantidad' => $cantidadLote,
+                    'valor_perdida' => round((float) $producto->precio_base * $cantidadLote, 2),
+                    'motivo' => $datos['motivo'],
+                ]);
+                $pendiente -= $cantidadLote;
+            }
+
             $producto->decrement('stock_actual', $cantidad);
-            MermaProducto::query()->create([
-                'id_producto' => $producto->getKey(),
-                'fecha' => $datos['fecha'],
-                'cantidad' => $cantidad,
-                'valor_perdida' => $valorPerdida,
-                'motivo' => $datos['motivo'],
-            ]);
         });
 
         return redirect()->route('reports.index')

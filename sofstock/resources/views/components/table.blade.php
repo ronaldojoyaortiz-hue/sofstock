@@ -25,7 +25,7 @@
 @props(['headers' => []])
 
 <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-slate-100">
+    <table {{ $attributes->merge(['class' => 'min-w-full divide-y divide-slate-100']) }}>
         <thead>
             <tr class="bg-slate-50">
                 @foreach ($headers as $header)

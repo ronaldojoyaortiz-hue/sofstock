@@ -1,5 +1,5 @@
 @extends('layouts.app')
- 
+
 @section('title', 'Usuarios')
 @section('page-title', 'Usuarios')
 
@@ -14,14 +14,40 @@
         </a>
     </div>
 
+    @if ($puedeFiltrar)
+        <x-list-filters :action="route('usuarios.index')" :filters="$filtros" :has-filters="$hayFiltros" :result-count="$usuarios->total()" search-placeholder="Buscar usuarios...">
+            <select name="buscar_por" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                @foreach (['todos' => 'Todos los campos', 'id' => 'ID', 'nombre' => 'Nombre', 'apellido' => 'Apellido', 'correo' => 'Correo', 'documento' => 'Documento'] as $value => $label)
+                    <option value="{{ $value }}" @selected(($filtros['buscar_por'] ?? '') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="rol" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Todos los roles</option>
+                @foreach ($roles as $rol)
+                    <option value="{{ $rol->id_rol }}" @selected(($filtros['rol'] ?? '') == $rol->id_rol)>{{ $rol->nombre_rol }}</option>
+                @endforeach
+            </select>
+            <select name="estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Todos los estados</option>
+                <option value="activo" @selected(($filtros['estado'] ?? '') === 'activo')>Activo</option>
+                <option value="inactivo" @selected(($filtros['estado'] ?? '') === 'inactivo')>Inactivo</option>
+            </select>
+        </x-list-filters>
+    @endif
+
     <x-card>
-        @if ($usuarios->isEmpty())
+
+
+        @if ($usuarios->isEmpty() && ! $puedeFiltrar)
             <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                No hay usuarios registrados aún.
+                {{ $hayFiltros ? 'No se encontraron usuarios con esos filtros.' : 'No hay usuarios registrados aún.' }}
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200">
+                <table data-datatable data-ajax-url="{{ route('usuarios.index') }}"
+                    class="min-w-full divide-y divide-slate-200"
+
+                >
                     <thead class="bg-slate-100">
                         <tr>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">ID</th>
@@ -93,10 +119,6 @@
                 </table>
             </div>
 
-            <div class="mt-4">
-                {{ $usuarios->links() }}
-
-            </div>
         @endif
     </x-card>
 @endsection
