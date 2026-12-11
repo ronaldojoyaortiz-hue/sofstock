@@ -193,6 +193,7 @@
 @section('content')
     <div class="pdf-actions">
         <x-button variant="secondary" href="{{ route('actas.index') }}">Volver</x-button>
+        <x-button type="button" onclick="window.print()">Imprimir</x-button>
         <button type="button" class="pdf-download" onclick="descargarActaPdf()">Descargar</button>
     </div>
 
